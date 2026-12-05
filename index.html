@@ -38,6 +38,9 @@
   .shift-btn small { display:block; font-weight:500; font-size:11.5px; color:var(--muted); }
   .shift-btn.active { border-color:var(--blue); background:#EFF6FF; color:var(--blue); }
   .shift-btn .ok { color:var(--green); font-size:11px; }
+  .shift-btn.locked { background:#F1F5F9; color:#94A3B8; cursor:not-allowed; }
+  .shift-btn .lk { color:#94A3B8; font-size:11px; display:block; }
+  .btn-send:disabled { background:#94A3B8 !important; border-color:#94A3B8 !important; cursor:not-allowed; }
 
   .notice { padding:11px 13px; border-radius:8px; font-size:13.5px; margin-bottom:12px; }
   .notice.info { background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; }
@@ -278,6 +281,8 @@
         <div class="card" style="border-color:#FCA5A5;">
           <div class="card-title"><span>6. Selesai Sosialisasi — Hapus Data Latihan</span><span id="rep-count" class="badge b-no"></span></div>
           <p class="muted" style="margin-bottom:10px;">Menghapus <b>semua laporan shift</b> (kondisi alat, keterangan, SPV, vendor) di seluruh 12 lokasi, termasuk di HP terminal. <b>Jumlah unit, PIN, dan kop laporan tetap.</b> Lakukan setelah sosialisasi selesai dan sebelum posko dimulai 18 Des. Download Backup dulu bila perlu.</p>
+          <label style="display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:10px; cursor:pointer;"><input type="checkbox" id="chk-training" style="width:20px; height:20px;" /> Mode Sosialisasi: buka semua tanggal untuk latihan sebelum waktunya</label>
+          <p class="muted" style="margin:-4px 0 10px 28px;">Bila mati (normal), terminal hanya bisa mengirim shift yang sudah dimulai. Mode ini otomatis mati setelah data latihan dihapus.</p>
           <button type="button" class="btn" style="background:var(--red); color:#fff; border-color:var(--red);" data-act="wipe-reports">Hapus Semua Laporan Latihan</button>
         </div>
       </div>
@@ -573,6 +578,7 @@
       .catch(function (e) { sync.busy = false; sync.err = errText(e.code); setStatus('error'); clearTimeout(sync.timer); sync.timer = setTimeout(flush, 10000); });
   }
   window.addEventListener('online', function () { flush(); pull(); });
+  setInterval(function () { if (ui.view === 'term' && ui.draft && !ui.dirty) { renderTerm(false); renderSendbar(); } }, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
 
   /* ==================== STATE UI ==================== */
@@ -580,6 +586,11 @@
   var ui = { open: {}, view: 'home', loc: null, fromLink: false, d: 0, s: 1, draft: null, draftKey: null, dirty: false, prefillFrom: null, showErr: false,
     admin: false, adminTab: 'dash', dashLoc: 'ALL', dashDate: 0, baseLoc: 'jakarta-z1', baseDraft: null };
 
+  var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  function slotStart(d, s) { return new Date(2026, 11, 18 + d, s === 1 ? 8 : (s === 2 ? 16 : 24), 0, 0); }
+  function training() { return !!(D.meta && D.meta.training); }
+  function slotOpen(d, s) { return training() || Date.now() >= slotStart(d, s).getTime(); }
+  function fmtOpen(d, s) { var t = slotStart(d, s); return HARI[t.getDay()] + ', ' + pad2(t.getDate()) + ' ' + BLN[t.getMonth()] + ' ' + t.getFullYear() + ' pukul ' + pad2(t.getHours()) + '.00'; }
   function currentSlot() {
     var now = new Date(), h = now.getHours(), d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var s = h >= 8 && h < 16 ? 1 : (h >= 16 ? 2 : 3); if (s === 3) d.setDate(d.getDate() - 1);
@@ -618,10 +629,11 @@
     if (!ok) { $('gate-name').textContent = locName(ui.loc); return; }
     $('btn-export-term').textContent = '⬇ Download Excel Format HO — ' + locName(ui.loc);
     show('admin-edit-note', ui.admin); show('btn-lock', !ui.admin); show('btn-back-admin', ui.admin);
-    $('sel-date').innerHTML = POSKO_DATES.map(function (d) { return '<option value="' + d.idx + '"' + (d.idx === ui.d ? ' selected' : '') + '>' + d.label + '</option>'; }).join('');
+    $('sel-date').innerHTML = POSKO_DATES.map(function (d) { var open = slotOpen(d.idx, 1); return '<option value="' + d.idx + '"' + (d.idx === ui.d ? ' selected' : '') + '>' + d.label + (open ? '' : ' 🔒') + '</option>'; }).join('');
     $('shift-row').innerHTML = SHIFTS.map(function (s) {
-      var done = !!D.reports[key(ui.loc, ui.d, s.id)];
-      return '<button type="button" class="shift-btn' + (s.id === ui.s ? ' active' : '') + '" data-act="pick-shift" data-s="' + s.id + '">' + s.name + '<small>' + s.time + '</small>' + (done ? '<span class="ok">✔ terkirim</span>' : '') + '</button>';
+      var done = !!D.reports[key(ui.loc, ui.d, s.id)], open = slotOpen(ui.d, s.id);
+      return '<button type="button" class="shift-btn' + (s.id === ui.s ? ' active' : '') + (open ? '' : ' locked') + '" data-act="pick-shift" data-s="' + s.id + '">' + s.name + '<small>' + s.time + '</small>' +
+        (done ? '<span class="ok">✔ terkirim</span>' : (open ? '' : '<span class="lk">🔒 belum mulai</span>')) + '</button>';
     }).join('');
     if (reload || ui.draftKey !== key(ui.loc, ui.d, ui.s)) loadDraft();
     renderNotice(); renderEquip();
@@ -649,11 +661,13 @@
   }
   function renderNotice() {
     var rep = D.reports[ui.draftKey], html = '';
-    if (rep && !ui.dirty) html = '<div class="notice ok">✔ Laporan shift ini sudah terkirim (' + esc(rep.ts) + ', ' + esc(rep.karu) + '). Bila ada perubahan, ubah lalu tekan KIRIM lagi.</div>';
+    if (training()) html += '<div class="notice warn"><b>MODE SOSIALISASI</b> — semua tanggal terbuka untuk latihan. Data latihan akan dihapus Pusat sebelum posko dimulai.</div>';
+    if (!slotOpen(ui.d, ui.s)) { $('term-notice').innerHTML = html + '<div class="notice warn">🔒 <b>' + POSKO_DATES[ui.d].short + ' Shift ' + ui.s + '</b> belum dimulai. Laporan baru bisa dikirim mulai <b>' + fmtOpen(ui.d, ui.s) + '</b>.</div>'; return; }
+    if (rep && !ui.dirty) html += '<div class="notice ok">✔ Laporan shift ini sudah terkirim (' + esc(rep.ts) + ', ' + esc(rep.karu) + '). Bila ada perubahan, ubah lalu tekan KIRIM lagi.</div>';
     else if (!rep && ui.prefillFrom) {
       var n = 0; Object.keys(ui.draft.broken).forEach(function (k) { n += int(ui.draft.broken[k]); });
-      html = '<div class="notice info">Data diisi otomatis dari laporan <b>' + POSKO_DATES[ui.prefillFrom.d].short + ' Shift ' + ui.prefillFrom.s + '</b>' + (n ? ' (' + n + ' unit masih rusak)' : ' (semua siap)') + '. Periksa, ubah bila ada perubahan, isi nama, lalu tekan <b>KIRIM</b>.</div>';
-    } else if (!rep) html = '<div class="notice warn">Shift ini belum dilaporkan.</div>';
+      html += '<div class="notice info">Data diisi otomatis dari laporan <b>' + POSKO_DATES[ui.prefillFrom.d].short + ' Shift ' + ui.prefillFrom.s + '</b>' + (n ? ' (' + n + ' unit masih rusak)' : ' (semua siap)') + '. Periksa, ubah bila ada perubahan, isi nama, lalu tekan <b>KIRIM</b>.</div>';
+    } else if (!rep) html += '<div class="notice warn">Shift ini belum dilaporkan.</div>';
     $('term-notice').innerHTML = html;
   }
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -707,13 +721,16 @@
     var on = ui.view === 'term' && unlocked(ui.loc) && !!ui.draft;
     show('sendbar', on); if (!on) return;
     var rep = D.reports[ui.draftKey];
-    $('btn-send').textContent = (rep && !ui.dirty ? 'KIRIM ULANG ' : 'KIRIM LAPORAN ') + 'SHIFT ' + ui.s;
+    var open = slotOpen(ui.d, ui.s);
+    $('btn-send').disabled = !open;
+    $('btn-send').textContent = open ? (rep && !ui.dirty ? 'KIRIM ULANG ' : 'KIRIM LAPORAN ') + 'SHIFT ' + ui.s : '🔒 SHIFT ' + ui.s + ' BELUM MULAI';
     $('send-info').innerHTML = sync.cfg ? '' : 'Belum tersambung: laporan disimpan di HP ini, lalu kirim via WhatsApp.';
   }
   function setDirty() { if (!ui.dirty) { ui.dirty = true; renderNotice(); renderSendbar(); } }
   function confirmLeave() { return !ui.dirty || confirm('Laporan belum dikirim. Pindah dan buang perubahan?'); }
 
   function send() {
+    if (!slotOpen(ui.d, ui.s)) { toast('Shift ini belum dimulai. Bisa dikirim mulai ' + fmtOpen(ui.d, ui.s), true); return; }
     ui.draft.karu = $('inp-karu').value.trim(); ui.draft.vendor = $('inp-vendor').value.trim();
     var base = ui.draft.total, broken = {}, notes = {}, missing = 0, totAll = 0;
     HO_ITEMS.forEach(function (it) { totAll += int(base[it.id]); });
@@ -853,6 +870,7 @@
     if (sync.embedded) $('cfg-note').textContent = 'Pengaturan database sudah tertanam di aplikasi: semua HP & laptop yang membuka alamat situs otomatis tersambung. Data diperbarui tiap ±8 detik.';
     setStatus(sync.status);
     $('rep-count').textContent = Object.keys(D.reports).length + ' laporan tersimpan';
+    $('chk-training').checked = training();
   }
 
   function onRemote() {
@@ -1279,8 +1297,9 @@
         if (typed.trim().toUpperCase() !== 'HAPUS') { toast('Dibatalkan (ketik HAPUS untuk menghapus)', true); return; }
         var wipe = {}; keys.forEach(function (k) { wipe[k] = null; });
         commit('reports', wipe);
+        if (training()) commit('meta', Object.assign({}, D.meta, { training: false }));
         ui.draft = null; ui.draftKey = null; ui.dirty = false;
-        renderSettings(); toast('✔ ' + nRep + ' laporan latihan dihapus. HP terminal ikut bersih dalam ±10 detik.');
+        renderSettings(); toast('✔ ' + nRep + ' laporan latihan dihapus & Mode Sosialisasi dimatikan. HP terminal ikut bersih dalam ±10 detik.');
         break;
       case 'backup':
         var bl = new Blob([JSON.stringify({ app: 'IPCTPK-NATARU-SIMPLE', at: nowStamp(), data: tree })], { type: 'application/json' });
@@ -1301,6 +1320,10 @@
     var t = e.target;
     if (t.classList.contains('tot-inp')) { var y0 = window.scrollY; t.value = int(ui.draft.total[t.getAttribute('data-id')]); renderEquip(); window.scrollTo(0, y0); return; }
     if (t.id === 'sel-date') { var v = int(t.value); if (v === ui.d) return; if (!confirmLeave()) { t.value = ui.d; return; } ui.d = v; renderTerm(true); renderSendbar(); }
+    else if (t.id === 'chk-training') {
+      commit('meta', Object.assign({}, D.meta, { training: t.checked }));
+      toast(t.checked ? 'Mode Sosialisasi AKTIF: semua tanggal terbuka untuk latihan' : 'Mode Sosialisasi mati: hanya shift yang sudah dimulai yang bisa dikirim');
+    }
     else if (t.id === 'dash-loc') { ui.dashLoc = t.value; renderDash(); }
     else if (t.id === 'dash-date') { ui.dashDate = int(t.value); renderDash(); }
     else if (t.id === 'backup-file' && t.files[0]) {
