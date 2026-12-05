@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Posko Nataru 2026/2027 — IPC Terminal Petikemas</title>
+<style>
+  :root { --navy:#0F294A; --blue:#1E40AF; --blue-light:#DBEAFE; --green:#15803D; --green-bg:#DCFCE7; --red:#B91C1C; --red-bg:#FEE2E2; --amber:#B45309; --amber-bg:#FEF3C7; --bg:#F1F5F9; --border:#CBD5E1; --text:#0F172A; --muted:#475569; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background:var(--bg); color:var(--text); line-height:1.45; padding-bottom:110px; font-size:15px; }
+  .topbar { background:linear-gradient(135deg, var(--navy), #1E3A8A); color:#fff; padding:12px 16px; }
+  .topbar-inner { max-width:1100px; margin:0 auto; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+  .topbar h1 { font-size:15px; font-weight:700; }
+  .topbar p { font-size:12px; color:#CBD5E1; }
+  .sync-pill { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); padding:5px 11px; border-radius:999px; font-size:12px; color:#fff; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#F59E0B; } .dot.online { background:#22C55E; } .dot.error { background:#EF4444; }
+  .container { max-width:1100px; margin:14px auto; padding:0 12px; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .card-title { font-size:15px; font-weight:700; color:var(--navy); margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hidden { display:none !important; }
+
+  .loc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:8px; }
+  .loc-btn { padding:14px; border:1px solid var(--border); border-radius:10px; background:#F8FAFC; font-size:14px; font-weight:600; cursor:pointer; text-align:left; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .loc-btn:hover { border-color:var(--blue); background:#EFF6FF; }
+  .loc-btn.active { background:var(--navy); color:#fff; }
+
+  .pin-box { max-width:380px; margin:10px auto; text-align:center; }
+  .pin-input { width:200px; font-size:28px; letter-spacing:10px; text-align:center; padding:12px; border:2px solid var(--blue); border-radius:10px; font-weight:700; margin:14px 0; }
+
+  .field-label { display:block; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px; }
+  .inp { width:100%; padding:11px 12px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fff; }
+  .inp.invalid { border:2px solid var(--red); background:#FFF1F2; }
+  select.inp { font-weight:600; }
+  .shift-row { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
+  .shift-btn { padding:10px 6px; border:2px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; font-weight:700; font-size:14px; }
+  .shift-btn small { display:block; font-weight:500; font-size:11.5px; color:var(--muted); }
+  .shift-btn.active { border-color:var(--blue); background:#EFF6FF; color:var(--blue); }
+  .shift-btn .ok { color:var(--green); font-size:11px; }
+
+  .notice { padding:11px 13px; border-radius:8px; font-size:13.5px; margin-bottom:12px; }
+  .notice.info { background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; }
+  .notice.ok { background:var(--green-bg); border:1px solid #86EFAC; color:#14532D; }
+  .notice.warn { background:var(--amber-bg); border:1px solid #FCD34D; color:#78350F; }
+
+  .eq { border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:6px; background:#fff; }
+  .eq.broken { border-color:#FCA5A5; box-shadow:inset 4px 0 0 var(--red); }
+  .eq-top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .eq-name { font-weight:700; font-size:14.5px; flex:1; min-width:200px; }
+  .eq-sub { font-size:12.5px; color:var(--muted); font-weight:500; margin-top:2px; }
+  .eq-ctrl { display:flex; align-items:center; gap:10px; }
+  .num { text-align:center; font-size:11px; font-weight:700; color:var(--muted); min-width:44px; }
+  .num b { display:block; font-size:18px; color:var(--text); }
+  .num.siap b { color:var(--green); }
+  .stepper { display:inline-flex; align-items:center; border:1px solid #FCA5A5; border-radius:10px; overflow:hidden; }
+  .stepper button { width:40px; height:38px; border:none; background:var(--red-bg); color:var(--red); font-size:22px; font-weight:700; cursor:pointer; }
+  .stepper button:disabled { opacity:.35; }
+  .stepper span { width:40px; text-align:center; font-weight:800; font-size:18px; color:var(--red); }
+  .cat-band { background:var(--blue-light); color:var(--navy); font-weight:800; font-size:13.5px; padding:9px 12px; border-radius:6px; margin:14px 0 8px; }
+  .cat-band:first-child { margin-top:4px; }
+  .eq.none { background:#F8FAFC; }
+  .eq.none .eq-name { color:var(--muted); font-weight:600; }
+  .eq-no { display:inline-block; min-width:24px; color:var(--muted); font-weight:800; }
+  .tot-inp { width:58px; height:38px; text-align:center; font-size:18px; font-weight:800; border:1px solid var(--border); border-radius:10px; }
+  .tot-inp:focus { outline:2px solid var(--blue); }
+  .num .hint { display:block; font-size:10px; font-weight:600; color:var(--muted); }
+  @media (max-width:640px) { .eq-ctrl { width:100%; justify-content:space-between; } .eq-top { gap:4px; } .sendbar-inner { flex-direction:column; align-items:stretch; gap:6px; } .sendbar .info { max-width:none; text-align:center; } .sendbar .info:empty { display:none; } .sendbar .btn-send { width:100%; } }
+  .ket-line { margin-top:6px; display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; background:none; border:none; padding:2px 0; text-align:left; width:100%; color:var(--muted); }
+  .ket-line .txt { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ket-line .need { color:var(--red); font-weight:700; }
+  .ket-line .tgl { white-space:nowrap; font-weight:600; }
+  .ket-line .tog { color:var(--blue); font-weight:700; white-space:nowrap; }
+  .ket-edit { margin-top:6px; display:grid; grid-template-columns:1fr 160px; gap:6px; }
+  .ket-edit .inp { padding:8px 10px; font-size:14px; }
+  @media (max-width:640px) { .ket-edit { grid-template-columns:1fr; } }
+  .btn { padding:10px 15px; border-radius:8px; border:1px solid var(--border); background:#fff; font-size:13.5px; font-weight:600; cursor:pointer; color:var(--text); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn:hover { border-color:#94A3B8; }
+  .btn-primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .btn-success { background:var(--green); color:#fff; border-color:var(--green); }
+  .btn-navy { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .btn-sm { padding:6px 10px; font-size:12px; }
+  .link-btn { background:none; border:none; color:var(--blue); text-decoration:underline; cursor:pointer; font-size:13px; }
+
+  .sendbar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--border); padding:10px 12px; z-index:60; box-shadow:0 -4px 14px rgba(0,0,0,.08); }
+  .sendbar-inner { max-width:1100px; margin:0 auto; display:flex; gap:10px; align-items:center; }
+  .sendbar .btn-send { flex:1; padding:15px; font-size:16px; font-weight:800; border-radius:10px; }
+  .sendbar .info { font-size:12.5px; color:var(--muted); max-width:300px; }
+
+  .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab-btn { flex:1; min-width:160px; padding:11px; border:1px solid var(--border); background:#fff; font-weight:700; border-radius:10px; cursor:pointer; color:var(--muted); }
+  .tab-btn.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; }
+  .kpi { border:1px solid var(--border); border-radius:10px; padding:12px; }
+  .kpi .l { font-size:11.5px; color:var(--muted); font-weight:700; }
+  .kpi .v { font-size:24px; font-weight:800; }
+  .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:7px 9px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+  th { background:var(--navy); color:#fff; white-space:nowrap; }
+  tr:nth-child(even) td { background:#F8FAFC; }
+  .badge { font-size:11px; padding:2px 8px; border-radius:999px; font-weight:700; display:inline-block; white-space:nowrap; }
+  .b-ok { background:var(--green-bg); color:var(--green); } .b-no { background:var(--amber-bg); color:var(--amber); } .b-bad { background:var(--red-bg); color:var(--red); }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.6); display:none; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:#fff; border-radius:12px; max-width:620px; width:100%; padding:18px; max-height:90vh; overflow-y:auto; }
+  textarea.code { width:100%; height:170px; font-family:monospace; font-size:12px; padding:10px; border:1px solid var(--border); border-radius:8px; margin:8px 0; }
+  .toast { position:fixed; bottom:96px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:12px 18px; border-radius:8px; font-size:14px; font-weight:600; z-index:200; opacity:0; pointer-events:none; transition:opacity .25s; max-width:92vw; text-align:center; }
+  .toast.show { opacity:1; } .toast.err { background:var(--red); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <h1 id="hdr-title">POSKO NATARU 2026/2027 — DIVISI TEKNIK IPC TPK</h1>
+      <p id="hdr-sub">Laporan Kesiapan Alat per Shift</p>
+    </div>
+    <span class="sync-pill"><span id="sync-dot" class="dot"></span><span id="sync-label">Mode Lokal</span></span>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ========== PILIH LOKASI ========== -->
+  <section id="view-home">
+    <div class="card">
+      <div class="card-title">Pilih Lokasi Anda</div>
+      <div id="home-locs" class="loc-grid"></div>
+    </div>
+    <div style="text-align:center;"><button type="button" class="btn btn-navy" data-act="go-admin">Panel Pusat (Divisi Teknik)</button></div>
+  </section>
+
+  <!-- ========== LAYAR TERMINAL ========== -->
+  <section id="view-term" class="hidden">
+    <div id="term-gate" class="card">
+      <div class="pin-box">
+        <div class="muted">Lokasi</div>
+        <h2 id="gate-name" style="color:var(--navy);"></h2>
+        <input id="pin-area" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="pin-input" placeholder="PIN" />
+        <div><button type="button" class="btn btn-primary" data-act="unlock-area" style="width:200px; padding:13px;">Masuk</button></div>
+        <p class="muted" style="margin-top:12px;">PIN diberikan oleh Divisi Teknik Pusat. Cukup sekali; perangkat ini akan mengingatnya.</p>
+      </div>
+    </div>
+
+    <div id="term-form" class="hidden">
+      <div class="card">
+        <div id="admin-edit-note" class="notice warn hidden">Mode Admin Pusat: Anda sedang mengisi/mengubah laporan lokasi ini.</div>
+        <label class="field-label">Tanggal</label>
+        <select id="sel-date" class="inp"></select>
+        <div id="shift-row" class="shift-row"></div>
+        <div class="grid2" style="margin-top:12px;">
+          <div>
+            <label class="field-label">Diperiksa oleh (SPV On Duty)</label>
+            <input id="inp-karu" class="inp" placeholder="Tulis nama SPV On Duty" autocomplete="name" />
+          </div>
+          <div>
+            <label class="field-label">Vendor Maintenance (Tim Pemeriksa)</label>
+            <input id="inp-vendor" class="inp" list="dl-vendor" placeholder="Pilih / ketik nama vendor" autocomplete="off" />
+            <datalist id="dl-vendor"></datalist>
+          </div>
+        </div>
+      </div>
+
+      <div id="term-notice"></div>
+
+      <div class="card" style="padding:12px;">
+        <div class="card-title" style="margin-bottom:6px;"><span>Kondisi Alat</span><span id="term-summary" class="muted"></span></div>
+        <p class="muted" style="margin-bottom:10px;">Daftar 24 alat &amp; fasilitas sesuai format HO. Isi <b>TOTAL</b> unit yang ada di lokasi Anda (biarkan <b>0</b> bila tidak ada). Bila ada yang rusak, tekan <b style="color:var(--red);">+</b> lalu isi keterangan &amp; estimasi siap.</p>
+        <div id="eq-list"></div>
+      </div>
+
+      <div class="card" style="padding:12px; text-align:center;">
+        <button type="button" class="btn btn-success" data-act="export-term" id="btn-export-term" style="width:100%; max-width:460px;">⬇ Download Excel Format HO</button>
+        <div class="muted" style="margin-top:6px;">Berisi data lokasi ini saja, format sama persis dengan HO (Checklist Kesiapan &amp; Log Harian Per Shift).</div>
+      </div>
+      <div style="text-align:center; margin:8px 0 20px;" class="row" >
+        <button type="button" class="link-btn" data-act="share-wa">Kirim juga via WhatsApp</button>
+        <button type="button" class="link-btn" data-act="lock-area" id="btn-lock">Keluar / Kunci perangkat</button>
+        <button type="button" class="link-btn hidden" data-act="go-admin" id="btn-back-admin">← Kembali ke Panel Pusat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== PANEL PUSAT ========== -->
+  <section id="view-admin" class="hidden">
+    <div id="admin-gate" class="card">
+      <div class="pin-box">
+        <h2 style="color:var(--navy);">Panel Pusat</h2>
+        <input id="pin-admin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="pin-input" placeholder="PIN" />
+        <div><button type="button" class="btn btn-primary" data-act="unlock-admin" style="width:200px; padding:13px;">Masuk</button></div>
+        <p style="margin-top:12px;"><button type="button" class="link-btn" data-act="go-home">← Kembali</button></p>
+      </div>
+    </div>
+
+    <div id="admin-main" class="hidden">
+      <nav class="tabs">
+        <button type="button" class="tab-btn active" data-act="admin-tab" data-tab="dash">Dashboard &amp; Excel HO</button>
+        <button type="button" class="tab-btn" data-act="admin-tab" data-tab="set">Pengaturan</button>
+        <button type="button" class="tab-btn" data-act="admin-logout">Keluar</button>
+      </nav>
+
+      <!-- DASHBOARD -->
+      <div id="tab-dash">
+        <div class="card">
+          <div class="card-title">
+            <span>Kesiapan Alat — Kondisi Terkini</span>
+            <div class="row">
+              <select id="dash-loc" class="inp" style="width:auto; padding:8px;"></select>
+              <button type="button" class="btn btn-success" data-act="export-excel" id="btn-export-main">⬇ Download Excel Format HO</button>
+            </div>
+          </div>
+          <div id="dash-kpi" class="kpi-grid"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Alat Breakdown &amp; Keterangan</span><span id="dash-bd-count" class="badge b-bad"></span></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>No</th><th>Lokasi</th><th>Jenis Alat</th><th>Jml Rusak</th><th>Keterangan Kerusakan</th><th>Estimasi Siap</th><th>Rusak Sejak</th><th>Laporan Terakhir</th></tr></thead>
+            <tbody id="dash-bd"></tbody></table></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Status Laporan &amp; Download Excel per Terminal</span><select id="dash-date" class="inp" style="width:auto; padding:8px;"></select></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Lokasi</th><th>Unit</th><th>Shift 1</th><th>Shift 2</th><th>Shift 3</th><th>Kesiapan Terakhir</th><th>SPV On Duty · Vendor</th><th></th></tr></thead>
+            <tbody id="dash-comp"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- PENGATURAN -->
+      <div id="tab-set" class="hidden">
+        <div class="card">
+          <div class="card-title"><span>1. Link &amp; PIN Tiap Lokasi</span><button type="button" class="btn btn-success" data-act="save-pins">Simpan PIN Baru</button></div>
+          <p class="muted" style="margin-bottom:10px;">Kirim <b>link</b> ke Karu tiap lokasi, dan <b>PIN</b> secara terpisah. Kolom PIN dikosongkan bila tidak diubah (4–6 angka).</p>
+          <div id="pin-list" class="loc-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>2. Jumlah Unit (Baseline) per Lokasi</span>
+            <div class="row"><button type="button" class="btn" data-act="reset-simalat">Isi dari SIMALAT</button><button type="button" class="btn btn-primary" data-act="save-baseline">Simpan</button></div></div>
+          <div id="base-locs" class="loc-grid" style="margin-bottom:10px;"></div>
+          <div id="base-editor"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>3. Kop Laporan Excel HO</span><span class="muted" style="flex-basis:100%;">Tim Pemeriksa (vendor) &amp; Diperiksa Oleh (SPV On Duty) terisi otomatis dari laporan terminal. Tanggal Inspeksi dikosongkan.</span><button type="button" class="btn btn-primary" data-act="save-meta">Simpan</button></div>
+          <div class="grid2">
+            <div><label class="field-label">Nama Pelabuhan / Terminal</label><input id="meta-port" class="inp" /></div>
+            <div><label class="field-label">Penanggung Jawab Operasi</label><input id="meta-pj" class="inp" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>4. Sinkron Real-Time (Firebase)</span><span id="sync-badge" class="badge b-no"></span></div>
+          <div class="grid2">
+            <div><label class="field-label">URL Realtime Database</label><input id="cfg-url" class="inp" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app" /></div>
+            <div><label class="field-label">Kode Ruang Data (rahasia)</label><input id="cfg-root" class="inp" placeholder="nataru2026-xxxxxx" /></div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary" data-act="save-cfg">Simpan &amp; Hubungkan</button>
+            <button type="button" class="btn" data-act="gen-root">Buat Kode Ruang Acak</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">5. Lainnya</div>
+          <div class="row">
+            <button type="button" class="btn btn-navy" data-act="open-wa-import">Gabung Laporan dari WhatsApp</button>
+            <button type="button" class="btn" data-act="backup">Download Backup</button>
+            <label class="btn">Pulihkan Backup<input id="backup-file" type="file" accept=".json" class="hidden" /></label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="sendbar" class="sendbar hidden">
+  <div class="sendbar-inner">
+    <div id="send-info" class="info"></div>
+    <button type="button" id="btn-send" class="btn btn-success btn-send" data-act="send">KIRIM LAPORAN</button>
+  </div>
+</div>
+
+<div id="modal" class="modal-bg"><div class="modal">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;"><h3 id="modal-title" style="color:var(--navy);"></h3><button type="button" class="btn btn-sm" data-act="close-modal">Tutup</button></div>
+  <div id="modal-body"></div>
+</div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Opsional: isi agar semua perangkat otomatis tersambung tanpa link khusus */
+  var EMBEDDED_CONFIG = { dbUrl: '', root: '' };
+
+  /* ==================== MASTER DATA ==================== */
+  var LOCATIONS = [
+    { id: 'jakarta-z1', name: 'Jakarta Zona 1 (009)', pin: '1009' },
+    { id: 'jakarta-z2', name: 'Jakarta Zona 2 (ADP)', pin: '1002' },
+    { id: 'jakarta-z3', name: 'Jakarta Zona 3 (DHU)', pin: '1003' },
+    { id: 'jakarta-t2pk', name: 'Jakarta T2PK', pin: '1004' },
+    { id: 'jakarta-dom', name: 'Jakarta Terminal Domestik', pin: '1005' },
+    { id: 'jakarta-og', name: 'Jakarta Terminal Ocean Going', pin: '1006' },
+    { id: 'jakarta-ats', name: 'Jakarta Lapangan ATS', pin: '1007' },
+    { id: 'panjang', name: 'Panjang', pin: '2001' },
+    { id: 'palembang', name: 'Palembang', pin: '2002' },
+    { id: 'pontianak', name: 'Pontianak', pin: '2003' },
+    { id: 'jambi', name: 'Jambi', pin: '2004' },
+    { id: 'telukbayur', name: 'Telukbayur', pin: '2005' }
+  ];
+  var ADMIN_PIN_DEFAULT = '9999';
+
+  var HO_ITEMS = [
+    { id: 1, cat: 'A', catName: 'ALAT BONGKAR MUAT PETI KEMAS, CURAH & GENERAL CARGO', name: 'Container Crane (CC) / Quay Container Crane (QCC)', param: 'Spreader, hoist, trolley & boom normal; SKA & load test berlaku; sensor anti-collision aktif' },
+    { id: 2, cat: 'A', name: 'Rubber Tyred Gantry (RTG) / Rail Mounted Gantry (RMG)', param: 'Sistem kemudi, spreader, rem & mesin generator/elektrikal normal; tidak ada kebocoran oli' },
+    { id: 3, cat: 'A', name: 'Reach Stacker (RS) & Side Loader', param: 'Boom teleskopik, twistlock spreader & sistem hidrolik responsif; ban dalam kondisi layak' },
+    { id: 4, cat: 'A', name: 'Harbour Mobile Crane (HMC) / Jib Crane', param: 'Kapasitas angkat sesuai load chart, outrigger stabil, wire rope bebas serabut putus' },
+    { id: 5, cat: 'A', name: 'Forklift & Head Truck / Terminal Tractor', param: 'Sistem rem, lampu kerja, klakson mundur & fifth wheel coupling berfungsi baik' },
+    { id: 6, cat: 'A', name: 'Hopper, Grab & Conveyor Curah', param: 'Motor penggerak, belt conveyor & sistem buka-tutup grab hidrolik berjalan lancar' },
+    { id: 7, cat: 'B', catName: 'FASILITAS AKSES KAPAL & TAMBATAN', name: 'Garbarata (Passenger Boarding Bridge) & Gangway', param: 'Sistem hidrolik/elektrikal normal, karet bumper utuh, lantai anti-selip bersih' },
+    { id: 8, cat: 'B', name: 'Movable Bridge (MB) & Ramp Door Dermaga Ro-Ro', param: 'Silinder hidrolik tidak bocor, pin pengunci aman, plat baja mampu menahan beban puncak' },
+    { id: 9, cat: 'B', name: 'Kapal Tunda (Tugboat) & Kapal Pandu', param: 'Mesin utama, kemudi & komunikasi radio marine siap operasi 24 jam' },
+    { id: 10, cat: 'B', name: 'Fender Dermaga & Bollard (Tiang Tambat)', param: 'Bantalan karet fender terpasang kuat, tiang tambat tidak retak atau korosi berat' },
+    { id: 11, cat: 'C', catName: 'PEMINDAI KEAMANAN, AUTO-GATE & KOMUNIKASI', name: 'Mesin X-Ray Bagasi & Pemindai Peti Kemas', param: 'Terkalibrasi ulang, tampilan citra monitor tajam, conveyor belt berjalan mulus' },
+    { id: 12, cat: 'C', name: 'Walk-Through (WTMD) & Hand-Held Metal Detector (HHMD)', param: 'Sensitivitas deteksi akurat, baterai cadangan HHMD terisi penuh' },
+    { id: 13, cat: 'C', name: 'Sistem Auto-Gate, E-Ticketing & Kamera OCR', param: 'Scanner QR/RFID cepat, palang otomatis responsif, server lokal & jaringan stabil' },
+    { id: 14, cat: 'C', name: 'CCTV Pengawas & Command Center', param: 'Seluruh kamera dermaga, lapangan penumpukan, ruang tunggu & tollgate merekam 24 jam' },
+    { id: 15, cat: 'C', name: 'Radio Komunikasi Petugas (HT / Handy Talky)', param: 'Terhubung pada frekuensi posko terpadu Nataru dengan baterai cadangan tersedia' },
+    { id: 16, cat: 'D', catName: 'UTILITAS, NAVIGASI & KESELAMATAN DARURAT', name: 'Genset Utama & Cadangan (Sistem ATS)', param: 'Tangki BBM terisi penuh, Automatic Transfer Switch mengalihkan daya < 10 detik' },
+    { id: 17, cat: 'D', name: 'APAR, Pompa Hydrant & Mobil Pemadam', param: 'Tabung APAR belum kedaluwarsa, tekanan pompa hydrant sesuai standar, selang tidak bocor' },
+    { id: 18, cat: 'D', name: 'SBNP & Lampu Penerangan (High Mast)', param: 'Lampu suar, rambu alur pelayaran & lampu sorot dermaga/lapangan menyala terang' },
+    { id: 19, cat: 'D', name: 'Layar Informasi Jadwal & Peringatan Cuaca BMKG', param: 'Papan informasi digital & pengeras suara (Public Address) berfungsi jelas di seluruh area' },
+    { id: 20, cat: 'D', name: 'Peralatan Evakuasi & Posko Medis', param: 'Rambu jalur evakuasi jelas, tandu/kursi roda tersedia & ambulans siaga 24 jam' },
+    { id: 21, cat: 'E', catName: 'FASILITAS PENUNJANG TERMINAL PENUMPANG & KENDARAAN', name: 'Ruang Tunggu & Pendingin Udara (AC)', param: 'Unit AC/kipas sirkulasi dingin, kursi penumpang layak & tenda tambahan terpasang' },
+    { id: 22, cat: 'E', name: 'Sanitasi, Ruang Laktasi & Akses Disabilitas', param: 'Toilet bersih dengan air lancar (termasuk toilet portabel), fasilitas difabel siap pakai' },
+    { id: 23, cat: 'E', name: 'Water Barrier & Rambu Lalu Lintas Pelabuhan', param: 'Pembatas jalur pejalan kaki, motor, mobil pribadi & truk logistik terpasang rapi' },
+    { id: 24, cat: 'E', name: 'Pompa Air & Saluran Drainase Dermaga', param: 'Saluran air bebas sampah & pompa penyedot genangan siap antisipasi hujan lebat' }
+  ];
+  function catName(cat) { return HO_ITEMS.find(function (x) { return x.cat === cat && x.catName; }).catName; }
+
+  var SIMALAT_BASELINES = {
+    'jakarta-z1': { 1: 4, 2: 14, 5: 10 },
+    'panjang': { 1: 3, 2: 5, 3: 3, 5: 14 },
+    'palembang': { 1: 2, 2: 4, 3: 4, 5: 12 },
+    'pontianak': { 1: 2, 2: 8, 3: 3, 4: 2, 5: 14 },
+    'jambi': { 2: 3, 3: 3, 4: 2, 5: 13 },
+    'telukbayur': { 2: 3, 4: 4, 5: 12 }
+  };
+  var SIMALAT_FLEET = {
+    'jakarta-z1': { 1: 'QCC-0001, QCC-0002, QCC-0003, T2PK-010-QCC-04', 2: 'EX RTG-0003, EX RTG-0004, EX RTG-0005, EX RTG-0006, IPC-010-RTG-07..13, RTG-0001..0004', 5: 'HDT-0004, HDT-0015, HDT-0016, HDT-0017, TTR-06..0011' },
+    'panjang': { 1: '3 QCC', 2: '5 RTG', 3: '2 RST + 1 SIL', 5: '2 FLT + 12 HDT' },
+    'palembang': { 1: '2 QCC', 2: '4 RMGC', 3: '2 RST + 2 SIL', 5: '12 HDT' },
+    'pontianak': { 1: '2 QCC', 2: '8 RMGC', 3: '2 RST + 1 SIL', 4: '2 GJC', 5: '14 HDT' },
+    'jambi': { 2: '3 RMGC', 3: '2 RST + 1 SIL', 4: '2 FJC', 5: '6 FLT + 7 HDT' },
+    'telukbayur': { 2: '3 RTG', 4: '4 GLC', 5: '1 FLT + 11 HDT' }
+  };
+
+  var POSKO_DATES = [
+    '18 Des 2026 (H-7 Natal)', '19 Des 2026 (H-6 Natal)', '20 Des 2026 (H-5 Natal)',
+    '21 Des 2026 (H-4 Natal)', '22 Des 2026 (H-3 Natal)', '23 Des 2026 (H-2 Natal)',
+    '24 Des 2026 (H-1 Natal)', '25 Des 2026 (H Natal)', '26 Des 2026 (H+1 Natal)',
+    '27 Des 2026 (H+2 Natal)', '28 Des 2026 (H+3 Natal)', '29 Des 2026 (H-3 Thn Baru)',
+    '30 Des 2026 (H-2 Thn Baru)', '31 Des 2026 (H-1 Thn Baru)', '01 Jan 2027 (H Tahun Baru)',
+    '02 Jan 2027 (H+1 Arus Balik)', '03 Jan 2027 (H+2 Arus Balik)', '04 Jan 2027 (H+3 Arus Balik)',
+    '05 Jan 2027 (H+4 Arus Balik)', '06 Jan 2027 (H+5 Arus Balik)', '07 Jan 2027 (H+6 Arus Balik)',
+    '08 Jan 2027 (H+7 Arus Balik)'
+  ].map(function (lbl, idx) { return { idx: idx, key: 'D' + (idx + 1), label: lbl, short: lbl.split(' (')[0] }; });
+  var POSKO_START = new Date(2026, 11, 18);
+  var SHIFTS = [
+    { id: 1, name: 'Shift 1', time: '08.00 – 16.00' },
+    { id: 2, name: 'Shift 2', time: '16.00 – 24.00' },
+    { id: 3, name: 'Shift 3', time: '24.00 – 08.00' }
+  ];
+  var SLOTS = [];
+  POSKO_DATES.forEach(function (d) { SHIFTS.forEach(function (s) { SLOTS.push({ d: d.idx, s: s.id }); }); });
+
+  /* ==================== UTIL ==================== */
+  function $(id) { return document.getElementById(id); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function int(v) { var n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; }
+  function clone(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function locName(id) { var l = LOCATIONS.find(function (x) { return x.id === id; }); return l ? l.name : id; }
+  function isLoc(id) { return LOCATIONS.some(function (l) { return l.id === id; }); }
+  function key(loc, d, s) { return loc + '|' + POSKO_DATES[d].key + '|' + s; }
+  function slotOf(d, s) { return d * 3 + (s - 1); }
+  function nowStamp() { var d = new Date(); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function b64e(s) { return btoa(unescape(encodeURIComponent(s))); }
+  function b64d(s) { return decodeURIComponent(escape(atob(s))); }
+  function lsGet(k, d) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var tT; function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(tT); tT = setTimeout(function () { t.className = 'toast'; }, 3500); }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+  function sha256(ascii) {
+    function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+    var maxWord = Math.pow(2, 32), i, j, result = '', words = [], bitLen = ascii.length * 8, hash = [], k = [], pc = 0, isComp = {};
+    for (var cand = 2; pc < 64; cand++) { if (!isComp[cand]) { for (i = 0; i < 313; i += cand) isComp[i] = cand; hash[pc] = (Math.pow(cand, .5) * maxWord) | 0; k[pc++] = (Math.pow(cand, 1 / 3) * maxWord) | 0; } }
+    ascii += '\x80'; while (ascii.length % 64 - 56) ascii += '\x00';
+    for (i = 0; i < ascii.length; i++) { j = ascii.charCodeAt(i); words[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    words[words.length] = ((bitLen / maxWord) | 0); words[words.length] = bitLen;
+    for (j = 0; j < words.length;) {
+      var w = words.slice(j, j += 16), old = hash; hash = hash.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+        var t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ ((~e) & hash[6])) + k[i] + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+        var t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(t1 + t2) | 0].concat(hash); hash[4] = (hash[4] + t1) | 0;
+      }
+      for (i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+    }
+    for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (hash[i] >> (j * 8)) & 255; result += (b < 16 ? '0' : '') + b.toString(16); }
+    return result;
+  }
+  function pinHash(scope, pin) { return sha256(encodeURIComponent('IPCTPK-NATARU|' + scope + '|' + String(pin).trim())); }
+
+  /* ==================== DATA ==================== */
+  var LS = 'IPCTPK_NATARU_SIMPLE_V1';
+  function defaults() {
+    var t = { baselines: {}, fleet: {}, pins: { admin: pinHash('admin', ADMIN_PIN_DEFAULT), locs: {} },
+      meta: { port: 'PT IPC Terminal Petikemas (11 Terminal & 1 Lapangan)', date: '15 / 12 / 2026', pj: 'Kepala Posko / Manager Operasi', inspector: 'Divisi Teknik PT IPC TPK' } };
+    LOCATIONS.forEach(function (l) {
+      t.pins.locs[l.id] = pinHash(l.id, l.pin);
+      var sim = SIMALAT_BASELINES[l.id] || {}; t.baselines[l.id] = {};
+      HO_ITEMS.forEach(function (it) { t.baselines[l.id][it.id] = sim[it.id] || 0; });
+      t.fleet[l.id] = clone(SIMALAT_FLEET[l.id] || {});
+    });
+    return t;
+  }
+  function toObj(x) { if (!x) return {}; if (Array.isArray(x)) { var o = {}; x.forEach(function (v, i) { if (v != null) o[i] = v; }); return o; } return typeof x === 'object' ? x : {}; }
+  function toArr(x) { if (!x) return []; if (Array.isArray(x)) return x.filter(Boolean); return Object.keys(x).sort(function (a, b) { return a - b; }).map(function (k) { return x[k]; }).filter(Boolean); }
+  function normReport(r) {
+    if (!r || typeof r !== 'object') return null;
+    var broken = {}, notes = {};
+    var b = toObj(r.broken); Object.keys(b).forEach(function (k) { if (int(b[k]) > 0) broken[k] = int(b[k]); });
+    var nt = toObj(r.notes); Object.keys(nt).forEach(function (k) { var x = nt[k] || {}; notes[k] = { ket: String(x.ket || ''), est: String(x.est || '') }; });
+    return { broken: broken, notes: notes, karu: r.karu || '', vendor: r.vendor || '', ts: r.ts || '', tsMs: +r.tsMs || 0, by: r.by || '' };
+  }
+
+  var tree = lsGet(LS + '_DATA', {}) || {};
+  var remote = null;
+  var D = {};
+  function rebuild() {
+    var df = defaults(), tb = toObj(tree.baselines), tf = toObj(tree.fleet), tp = tree.pins || {};
+    var out = { baselines: {}, fleet: {}, reports: {}, pins: { admin: tp.admin || df.pins.admin, locs: {} }, meta: Object.assign({}, df.meta, tree.meta || {}) };
+    LOCATIONS.forEach(function (l) {
+      var src = tb[l.id] ? toObj(tb[l.id]) : df.baselines[l.id]; out.baselines[l.id] = {};
+      HO_ITEMS.forEach(function (it) { out.baselines[l.id][it.id] = int(src[it.id]); });
+      out.fleet[l.id] = tf[l.id] ? toObj(tf[l.id]) : df.fleet[l.id];
+      out.pins.locs[l.id] = (tp.locs && tp.locs[l.id]) || df.pins.locs[l.id];
+    });
+    var tr = toObj(tree.reports); Object.keys(tr).forEach(function (k) { var n = normReport(tr[k]); if (n) out.reports[k] = n; });
+    D = out;
+  }
+  function setAt(root, path, value, merge) {
+    if (merge && value && typeof value === 'object') { Object.keys(value).forEach(function (k) { root = setAt(root, (path || '') + '/' + k, value[k], false); }); return root; }
+    var segs = String(path || '').split('/').filter(Boolean);
+    if (!segs.length) return value == null ? {} : value;
+    if (!root || typeof root !== 'object') root = {};
+    var n = root; for (var i = 0; i < segs.length - 1; i++) { if (!n[segs[i]] || typeof n[segs[i]] !== 'object') n[segs[i]] = {}; n = n[segs[i]]; }
+    if (value == null) delete n[segs[segs.length - 1]]; else n[segs[segs.length - 1]] = value;
+    return root;
+  }
+
+  /* ==================== SINKRON (Firebase Realtime DB, REST + streaming) ==================== */
+  var sync = { cfg: null, es: null, status: 'local', queue: lsGet(LS + '_QUEUE', []), busy: false, timer: null, embedded: false };
+  function resolveCfg() {
+    if (EMBEDDED_CONFIG.dbUrl && EMBEDDED_CONFIG.root) { sync.embedded = true; return EMBEDDED_CONFIG; }
+    try { var p = new URLSearchParams(location.search).get('cfg'); if (p) { var c = JSON.parse(b64d(p)); if (c.dbUrl && c.root) { lsSet(LS + '_CFG', c); return c; } } } catch (e) {}
+    var s = lsGet(LS + '_CFG', null); return s && s.dbUrl && s.root ? s : null;
+  }
+  function url(path) {
+    return sync.cfg.dbUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(sync.cfg.root) +
+      String(path || '').split('/').filter(Boolean).map(function (x) { return '/' + encodeURIComponent(x); }).join('') + '.json';
+  }
+  function setStatus(st) {
+    sync.status = st;
+    var q = sync.queue.length, txt, cls = '';
+    if (st === 'local') txt = 'Belum tersambung ke Pusat';
+    else if (st === 'online') { txt = q ? 'Mengirim…' : 'Tersambung ke Pusat'; cls = 'online'; }
+    else if (st === 'connecting') txt = 'Menghubungkan…';
+    else { txt = q ? 'Sinyal putus — ' + q + ' laporan menunggu terkirim' : 'Sinyal putus — mencoba lagi'; cls = 'error'; }
+    $('sync-dot').className = 'dot ' + cls; $('sync-label').textContent = txt;
+    var b = $('sync-badge'); b.textContent = txt; b.className = 'badge ' + (cls === 'online' ? 'b-ok' : cls === 'error' ? 'b-bad' : 'b-no');
+  }
+  function connect() {
+    if (sync.es) { sync.es.close(); sync.es = null; }
+    sync.cfg = resolveCfg();
+    if (!sync.cfg) { setStatus('local'); return; }
+    setStatus('connecting');
+    var es = new EventSource(url('')); sync.es = es;
+    var onEv = function (patch) { return function (ev) { try { var m = JSON.parse(ev.data); applyRemote(m.path, m.data, patch); setStatus('online'); } catch (e) {} }; };
+    es.addEventListener('put', onEv(false)); es.addEventListener('patch', onEv(true));
+    es.onopen = function () { setStatus('online'); flush(); };
+    es.onerror = function () { setStatus('error'); };
+  }
+  function applyRemote(path, data, patch) {
+    if (path === '/' && !patch) remote = data || {}; else remote = setAt(remote || {}, path, clone(data), patch);
+    tree = clone(remote) || {};
+    sync.queue.forEach(function (q) { tree = setAt(tree, q.path, clone(q.value)); });
+    lsSet(LS + '_DATA', tree); rebuild(); onRemote();
+  }
+  function commit(path, value) {
+    tree = setAt(tree, path, clone(value)); lsSet(LS + '_DATA', tree); rebuild();
+    if (sync.cfg) {
+      sync.queue = sync.queue.filter(function (q) { return q.path !== path; });
+      sync.queue.push({ path: path, value: clone(value) }); lsSet(LS + '_QUEUE', sync.queue); flush();
+    }
+  }
+  function flush() {
+    if (!sync.cfg || sync.busy || !sync.queue.length) return;
+    sync.busy = true; var q = sync.queue[0];
+    fetch(url(q.path), { method: 'PUT', body: JSON.stringify(q.value), headers: { 'Content-Type': 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); })
+      .then(function () { sync.queue = sync.queue.filter(function (x) { return x !== q; }); lsSet(LS + '_QUEUE', sync.queue); sync.busy = false; setStatus('online'); flush(); if (ui.view === 'term') renderSendbar(); })
+      .catch(function () { sync.busy = false; setStatus('error'); clearTimeout(sync.timer); sync.timer = setTimeout(flush, 10000); });
+  }
+  window.addEventListener('online', flush);
+
+  /* ==================== STATE UI ==================== */
+  var device = lsGet(LS + '_DEVICE', { unlocked: {} });
+  var ui = { open: {}, view: 'home', loc: null, fromLink: false, d: 0, s: 1, draft: null, draftKey: null, dirty: false, prefillFrom: null, showErr: false,
+    admin: false, adminTab: 'dash', dashLoc: 'ALL', dashDate: 0, baseLoc: 'jakarta-z1', baseDraft: null };
+
+  function currentSlot() {
+    var now = new Date(), h = now.getHours(), d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var s = h >= 8 && h < 16 ? 1 : (h >= 16 ? 2 : 3); if (s === 3) d.setDate(d.getDate() - 1);
+    var idx = Math.round((d - POSKO_START) / 86400000);
+    return idx >= 0 && idx < POSKO_DATES.length ? { d: idx, s: s } : { d: idx < 0 ? 0 : POSKO_DATES.length - 1, s: 1 };
+  }
+  function unlocked(loc) { return !!(ui.admin || (device.unlocked[loc] && device.unlocked[loc] === D.pins.locs[loc])); }
+
+  function go(view) {
+    ui.view = view;
+    show('view-home', view === 'home'); show('view-term', view === 'term'); show('view-admin', view === 'admin');
+    render();
+  }
+  function render() {
+    if (ui.view === 'home') renderHome();
+    if (ui.view === 'term') renderTerm(false);
+    if (ui.view === 'admin') renderAdmin();
+    renderSendbar();
+  }
+
+  /* ==================== HOME ==================== */
+  function renderHome() {
+    $('hdr-title').textContent = 'POSKO NATARU 2026/2027 — DIVISI TEKNIK IPC TPK';
+    $('hdr-sub').textContent = 'Laporan Kesiapan Alat per Shift (18 Des 2026 – 08 Jan 2027)';
+    $('home-locs').innerHTML = LOCATIONS.map(function (l) {
+      return '<button type="button" class="loc-btn" data-act="open-loc" data-loc="' + l.id + '"><span>' + esc(l.name) + '</span>' + (unlocked(l.id) && !ui.admin ? '<span>🔓</span>' : '') + '</button>';
+    }).join('');
+  }
+
+  /* ==================== TERMINAL ==================== */
+  function renderTerm(reload) {
+    $('hdr-title').textContent = locName(ui.loc);
+    $('hdr-sub').textContent = 'Laporan Kesiapan Alat — Posko Nataru 2026/2027';
+    var ok = unlocked(ui.loc);
+    show('term-gate', !ok); show('term-form', ok);
+    if (!ok) { $('gate-name').textContent = locName(ui.loc); return; }
+    $('btn-export-term').textContent = '⬇ Download Excel Format HO — ' + locName(ui.loc);
+    show('admin-edit-note', ui.admin); show('btn-lock', !ui.admin); show('btn-back-admin', ui.admin);
+    $('sel-date').innerHTML = POSKO_DATES.map(function (d) { return '<option value="' + d.idx + '"' + (d.idx === ui.d ? ' selected' : '') + '>' + d.label + '</option>'; }).join('');
+    $('shift-row').innerHTML = SHIFTS.map(function (s) {
+      var done = !!D.reports[key(ui.loc, ui.d, s.id)];
+      return '<button type="button" class="shift-btn' + (s.id === ui.s ? ' active' : '') + '" data-act="pick-shift" data-s="' + s.id + '">' + s.name + '<small>' + s.time + '</small>' + (done ? '<span class="ok">✔ terkirim</span>' : '') + '</button>';
+    }).join('');
+    if (reload || ui.draftKey !== key(ui.loc, ui.d, ui.s)) loadDraft();
+    renderNotice(); renderEquip();
+  }
+
+  function latestBefore(loc, slot) {
+    for (var i = slot - 1; i >= 0; i--) { var r = D.reports[key(loc, SLOTS[i].d, SLOTS[i].s)]; if (r) return { rep: r, d: SLOTS[i].d, s: SLOTS[i].s }; }
+    return null;
+  }
+  function loadDraft() {
+    var k = key(ui.loc, ui.d, ui.s), rep = D.reports[k];
+    ui.prefillFrom = null; ui.showErr = false;
+    if (rep) ui.draft = { broken: clone(rep.broken), notes: clone(rep.notes), karu: rep.karu, vendor: rep.vendor, total: clone(D.baselines[ui.loc]) };
+    else {
+      var prev = latestBefore(ui.loc, slotOf(ui.d, ui.s));
+      ui.draft = { broken: prev ? clone(prev.rep.broken) : {}, notes: prev ? clone(prev.rep.notes) : {}, karu: '', vendor: prev ? prev.rep.vendor : '' };
+      if (prev) ui.prefillFrom = prev;
+      ui.draft.total = clone(D.baselines[ui.loc]);
+    }
+    ui.draftKey = k; ui.dirty = false; ui.open = {};
+    $('inp-karu').value = ui.draft.karu || ''; $('inp-karu').classList.remove('invalid');
+    $('inp-vendor').value = ui.draft.vendor || ''; $('inp-vendor').classList.remove('invalid');
+    var vs = {}; Object.keys(D.reports).forEach(function (k) { var v = D.reports[k].vendor; if (v) vs[v] = 1; });
+    $('dl-vendor').innerHTML = Object.keys(vs).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
+  }
+  function renderNotice() {
+    var rep = D.reports[ui.draftKey], html = '';
+    if (rep && !ui.dirty) html = '<div class="notice ok">✔ Laporan shift ini sudah terkirim (' + esc(rep.ts) + ', ' + esc(rep.karu) + '). Bila ada perubahan, ubah lalu tekan KIRIM lagi.</div>';
+    else if (!rep && ui.prefillFrom) {
+      var n = 0; Object.keys(ui.draft.broken).forEach(function (k) { n += int(ui.draft.broken[k]); });
+      html = '<div class="notice info">Data diisi otomatis dari laporan <b>' + POSKO_DATES[ui.prefillFrom.d].short + ' Shift ' + ui.prefillFrom.s + '</b>' + (n ? ' (' + n + ' unit masih rusak)' : ' (semua siap)') + '. Periksa, ubah bila ada perubahan, isi nama, lalu tekan <b>KIRIM</b>.</div>';
+    } else if (!rep) html = '<div class="notice warn">Shift ini belum dilaporkan.</div>';
+    $('term-notice').innerHTML = html;
+  }
+  var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  function fmtDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + ' ' + BLN[int(m[2]) - 1] + ' ' + m[1] : '-'; }
+  function fitNote(id) {
+    if (int(ui.draft.broken[id]) > int(ui.draft.total[id])) ui.draft.broken[id] = int(ui.draft.total[id]);
+    if (int(ui.draft.broken[id]) > 0) { if (!ui.draft.notes[id]) ui.draft.notes[id] = { ket: '', est: '' }; }
+    else { delete ui.draft.broken[id]; delete ui.draft.notes[id]; }
+  }
+  function renderEquip() {
+    var html = '', cat = '', tot = 0, br = 0;
+    HO_ITEMS.forEach(function (it) {
+      var t = int(ui.draft.total[it.id]);
+      var b = Math.min(t, int(ui.draft.broken[it.id])); tot += t; br += b;
+      if (it.cat !== cat) { cat = it.cat; html += '<div class="cat-band">' + cat + '. ' + catName(cat) + '</div>'; }
+      html += '<div class="eq' + (b ? ' broken' : '') + (t ? '' : ' none') + '" id="eq-' + it.id + '"><div class="eq-top">' +
+        '<div class="eq-name"><span class="eq-no">' + it.id + '</span> ' + esc(it.name) + '' + '</div>' +
+        '<div class="eq-ctrl">' +
+          '<div class="num">TOTAL<input class="tot-inp" type="number" inputmode="numeric" min="0" max="999" data-id="' + it.id + '" value="' + t + '" aria-label="Total unit ' + esc(it.name) + '" /></div>' +
+          '<div class="num siap">SIAP<b>' + (t - b) + '</b></div>' +
+          '<div class="num" style="color:var(--red);">RUSAK<div class="stepper"><button type="button" data-act="step" data-id="' + it.id + '" data-d="-1"' + (b ? '' : ' disabled') + '>−</button><span>' + b + '</span>' +
+          '<button type="button" data-act="step" data-id="' + it.id + '" data-d="1"' + (b >= t ? ' disabled' : '') + '>+</button></div></div>' +
+        '</div></div>';
+      if (b) {
+        var nt = ui.draft.notes[it.id] || { ket: '', est: '' }, a = ' data-id="' + it.id + '"';
+        var miss = !nt.ket.trim() || !nt.est, open = !!ui.open[it.id] || (ui.showErr && miss);
+        html += '<button type="button" class="ket-line" data-act="tog-ket" data-id="' + it.id + '">' +
+          (nt.ket.trim() ? '<span class="txt">📝 ' + esc(nt.ket) + '</span>' : '<span class="txt need">⚠ Keterangan belum diisi</span>') +
+          '<span class="tgl">' + (nt.est ? 'Est. ' + fmtDate(nt.est) : '<span class="need">Est. ?</span>') + '</span>' +
+          '<span class="tog">' + (open ? 'Tutup ▲' : (miss ? 'Isi ▼' : 'Ubah ▼')) + '</span></button>';
+        if (open) html += '<div class="ket-edit">' +
+          '<input class="inp n-fld' + (ui.showErr && !nt.ket.trim() ? ' invalid' : '') + '" data-f="ket"' + a + ' value="' + esc(nt.ket) + '" placeholder="Kerusakan & tindak lanjut, mis: hidrolik bocor, tunggu sparepart" aria-label="Keterangan kerusakan" />' +
+          '<input type="date" class="inp n-fld' + (ui.showErr && !nt.est ? ' invalid' : '') + '" data-f="est"' + a + ' value="' + esc(nt.est) + '" aria-label="Estimasi siap" /></div>';
+      }
+      html += '</div>';
+    });
+    $('eq-list').innerHTML = html;
+    renderSummary(tot, br);
+  }
+  function updKetLine(id) {
+    var nt = ui.draft.notes[id], line = document.querySelector('#eq-' + id + ' .ket-line'); if (!nt || !line) return;
+    line.querySelector('.txt').className = 'txt' + (nt.ket.trim() ? '' : ' need');
+    line.querySelector('.txt').textContent = nt.ket.trim() ? '📝 ' + nt.ket : '⚠ Keterangan belum diisi';
+    line.querySelector('.tgl').innerHTML = nt.est ? 'Est. ' + fmtDate(nt.est) : '<span class="need">Est. ?</span>';
+  }
+  function renderSummary(tot, br) {
+    if (tot == null) { tot = 0; br = 0; HO_ITEMS.forEach(function (it) { var t = int(ui.draft.total[it.id]); tot += t; br += Math.min(t, int(ui.draft.broken[it.id])); }); }
+    $('term-summary').innerHTML = tot ? '<b style="color:var(--green);">' + (tot - br) + ' siap</b> · <b style="color:var(--red);">' + br + ' rusak</b> · ' + ((tot - br) / tot * 100).toFixed(1) + '%' : 'Belum ada unit diisi';
+  }
+  function renderSendbar() {
+    var on = ui.view === 'term' && unlocked(ui.loc) && !!ui.draft;
+    show('sendbar', on); if (!on) return;
+    var rep = D.reports[ui.draftKey];
+    $('btn-send').textContent = (rep && !ui.dirty ? 'KIRIM ULANG ' : 'KIRIM LAPORAN ') + 'SHIFT ' + ui.s;
+    $('send-info').innerHTML = sync.cfg ? '' : 'Belum tersambung: laporan disimpan di HP ini, lalu kirim via WhatsApp.';
+  }
+  function setDirty() { if (!ui.dirty) { ui.dirty = true; renderNotice(); renderSendbar(); } }
+  function confirmLeave() { return !ui.dirty || confirm('Laporan belum dikirim. Pindah dan buang perubahan?'); }
+
+  function send() {
+    ui.draft.karu = $('inp-karu').value.trim(); ui.draft.vendor = $('inp-vendor').value.trim();
+    var base = ui.draft.total, broken = {}, notes = {}, missing = 0, totAll = 0;
+    HO_ITEMS.forEach(function (it) { totAll += int(base[it.id]); });
+    Object.keys(ui.draft.broken).forEach(function (id) {
+      var n = Math.min(int(base[id]), int(ui.draft.broken[id])); if (!n) return;
+      var nt = ui.draft.notes[id] || { ket: '', est: '' };
+      if (!String(nt.ket).trim() || !nt.est) missing++;
+      broken[id] = n; notes[id] = { ket: String(nt.ket).trim(), est: nt.est };
+    });
+    if (!totAll) { toast('Isi TOTAL unit minimal untuk satu alat', true); return; }
+    if (!ui.draft.karu || !ui.draft.vendor || missing) {
+      ui.showErr = true; $('inp-karu').classList.toggle('invalid', !ui.draft.karu); $('inp-vendor').classList.toggle('invalid', !ui.draft.vendor); renderEquip();
+      toast(!ui.draft.karu ? 'Isi nama SPV On Duty dulu' : !ui.draft.vendor ? 'Isi nama Vendor Maintenance dulu' : missing + ' alat rusak belum diisi keterangan / estimasi siap', true);
+      var bad = document.querySelector('#term-form .invalid'); if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); bad.focus({ preventScroll: true }); }
+      return;
+    }
+    var baseNow = D.baselines[ui.loc], totChanged = HO_ITEMS.some(function (it) { return int(base[it.id]) !== int(baseNow[it.id]); });
+    if (totChanged) { var nb = {}; HO_ITEMS.forEach(function (it) { nb[it.id] = int(base[it.id]); }); commit('baselines/' + ui.loc, nb); }
+    commit('reports/' + ui.draftKey, { broken: broken, notes: notes, karu: ui.draft.karu, vendor: ui.draft.vendor, ts: nowStamp(), tsMs: Date.now(), by: ui.admin ? 'ADMIN' : ui.loc });
+    ui.dirty = false; ui.showErr = false; ui.prefillFrom = null; ui.open = {};
+    renderTerm(false); renderSendbar();
+    toast(sync.cfg ? '✔ Laporan terkirim ke Pusat' : '✔ Tersimpan. Tekan "Kirim juga via WhatsApp" untuk dikirim ke Pusat');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function waText(k, rep) {
+    var p = k.split('|'), loc = p[0], d = POSKO_DATES.find(function (x) { return x.key === p[1]; }), s = SHIFTS[int(p[2]) - 1];
+    var base = D.baselines[loc], tot = 0, br = 0, L = [];
+    HO_ITEMS.forEach(function (it) { tot += int(base[it.id]); br += Math.min(int(base[it.id]), int(rep.broken[it.id])); });
+    L.push('*LAPORAN KESIAPAN ALAT — POSKO NATARU*', 'Lokasi: ' + locName(loc), d.label + ' | ' + s.name + ' (' + s.time + ')', 'SPV On Duty: ' + rep.karu, 'Vendor: ' + (rep.vendor || '-'),
+      'Kesiapan: ' + (tot ? ((tot - br) / tot * 100).toFixed(1) : '0') + '% (' + (tot - br) + '/' + tot + ' siap, ' + br + ' rusak)');
+    if (br) { L.push('', '*Alat breakdown:*'); var no = 1; HO_ITEMS.forEach(function (it) { var n = Math.min(int(base[it.id]), int(rep.broken[it.id])); if (!n) return; var nt = rep.notes[it.id] || {};
+      L.push(no++ + '. ' + it.name + ' — ' + n + ' unit', '   Kerusakan: ' + (nt.ket || '-'), '   Estimasi siap: ' + fmtDate(nt.est)); }); }
+    L.push('', 'Kode untuk Pusat (jangan diubah):', 'NATARU1:' + b64e(JSON.stringify({ k: k, r: rep })));
+    return L.join('\n');
+  }
+
+  /* ==================== ADMIN ==================== */
+  function renderAdmin() {
+    $('hdr-title').textContent = 'PANEL PUSAT — DIVISI TEKNIK IPC TPK';
+    $('hdr-sub').textContent = 'Konsolidasi 11 Terminal & 1 Lapangan — Posko Nataru 2026/2027';
+    show('admin-gate', !ui.admin); show('admin-main', ui.admin);
+    if (!ui.admin) return;
+    document.querySelectorAll('[data-act=admin-tab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === ui.adminTab); });
+    show('tab-dash', ui.adminTab === 'dash'); show('tab-set', ui.adminTab === 'set');
+    if (ui.adminTab === 'dash') renderDash(); else renderSettings();
+  }
+
+  function latest(loc) { for (var i = SLOTS.length - 1; i >= 0; i--) { var r = D.reports[key(loc, SLOTS[i].d, SLOTS[i].s)]; if (r) return { rep: r, d: SLOTS[i].d, s: SLOTS[i].s, slot: i }; } return null; }
+  function brokenOf(rep, loc, id) { return rep ? Math.min(int(D.baselines[loc][id]), int(rep.broken[id])) : 0; }
+  function sinceOf(loc, id, slot) {
+    var first = slot;
+    for (var i = slot - 1; i >= 0; i--) {
+      var r = D.reports[key(loc, SLOTS[i].d, SLOTS[i].s)]; if (!r) continue;
+      if (brokenOf(r, loc, id) > 0) first = i; else break;
+    }
+    return first;
+  }
+  function slotLabel(i) { return POSKO_DATES[SLOTS[i].d].short + ' S' + SLOTS[i].s; }
+  function scope() { return ui.dashLoc === 'ALL' ? LOCATIONS : LOCATIONS.filter(function (l) { return l.id === ui.dashLoc; }); }
+  function currentBreakdowns(locs) {
+    var rows = [];
+    locs.forEach(function (l) {
+      var lt = latest(l.id); if (!lt) return;
+      HO_ITEMS.forEach(function (it) {
+        var n = brokenOf(lt.rep, l.id, it.id);
+        if (n) rows.push({ loc: l, item: it, n: n, nt: lt.rep.notes[it.id] || { ket: '', est: '' }, lt: lt, since: sinceOf(l.id, it.id, lt.slot) });
+      });
+    });
+    return rows;
+  }
+
+  function renderDash() {
+    $('dash-loc').innerHTML = '<option value="ALL">Semua Lokasi (12)</option>' + LOCATIONS.map(function (l) { return '<option value="' + l.id + '">' + esc(l.name) + '</option>'; }).join('');
+    $('dash-loc').value = ui.dashLoc;
+    $('btn-export-main').textContent = '⬇ Download Excel HO — ' + (ui.dashLoc === 'ALL' ? 'Konsolidasi 12 Lokasi' : locName(ui.dashLoc));
+    $('dash-date').innerHTML = POSKO_DATES.map(function (d) { return '<option value="' + d.idx + '"' + (d.idx === ui.dashDate ? ' selected' : '') + '>' + d.label + '</option>'; }).join('');
+    var locs = scope(), tU = 0, tB = 0;
+    locs.forEach(function (l) { var lt = latest(l.id); HO_ITEMS.forEach(function (it) { tU += int(D.baselines[l.id][it.id]); tB += lt ? brokenOf(lt.rep, l.id, it.id) : 0; }); });
+    var pct = tU ? (tU - tB) / tU * 100 : 0, cnt = 0;
+    locs.forEach(function (l) { SHIFTS.forEach(function (s) { if (D.reports[key(l.id, ui.dashDate, s.id)]) cnt++; }); });
+    var k = function (l, v, c) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v" style="color:' + c + ';">' + v + '</div></div>'; };
+    $('dash-kpi').innerHTML = k('TOTAL UNIT', tU, 'var(--navy)') + k('SIAP', tU - tB, 'var(--green)') + k('RUSAK', tB, 'var(--red)') +
+      k('KESIAPAN (TARGET ≥ 90%)', pct.toFixed(1) + '%', pct >= 90 ? 'var(--green)' : 'var(--red)') + k('LAPORAN ' + POSKO_DATES[ui.dashDate].short.toUpperCase(), cnt + ' / ' + locs.length * 3, 'var(--navy)');
+    var bd = currentBreakdowns(locs);
+    var nUnit = 0; bd.forEach(function (r) { nUnit += r.n; }); $('dash-bd-count').textContent = nUnit + ' unit rusak';
+    $('dash-bd').innerHTML = bd.length ? bd.map(function (r, i) {
+      return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.loc.name) + '</b></td><td>' + esc(r.item.name) + '</td><td style="text-align:center;"><b style="color:var(--red);">' + r.n + '</b></td><td>' + esc(r.nt.ket || '-') + '</td><td>' + fmtDate(r.nt.est) + '</td><td>' + slotLabel(r.since) + '</td><td>' + slotLabel(r.lt.slot) + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="muted" style="text-align:center;">Tidak ada unit rusak.</td></tr>';
+    $('dash-comp').innerHTML = LOCATIONS.map(function (l) {
+      var tot = 0; HO_ITEMS.forEach(function (it) { tot += int(D.baselines[l.id][it.id]); });
+      var lt = latest(l.id), p = '-', who = '<span class="muted">Belum lapor</span>';
+      if (lt) { var b = 0; HO_ITEMS.forEach(function (it) { b += brokenOf(lt.rep, l.id, it.id); }); p = tot ? ((tot - b) / tot * 100).toFixed(1) + '%' : '-'; who = esc(lt.rep.karu) + (lt.rep.vendor ? ' · ' + esc(lt.rep.vendor) : '') + ' <span class="muted">(' + slotLabel(lt.slot) + ')</span>'; }
+      return '<tr><td><b>' + esc(l.name) + '</b></td><td>' + tot + '</td>' + SHIFTS.map(function (s) { var h = !!D.reports[key(l.id, ui.dashDate, s.id)]; return '<td><span class="badge ' + (h ? 'b-ok' : 'b-no') + '">' + (h ? 'Lapor' : 'Belum') + '</span></td>'; }).join('') +
+        '<td><b>' + p + '</b></td><td>' + who + '</td><td style="white-space:nowrap;"><button type="button" class="btn btn-sm btn-success" data-act="export-loc" data-loc="' + l.id + '">⬇ Excel</button> <button type="button" class="btn btn-sm" data-act="admin-open-loc" data-loc="' + l.id + '">Isi / Ubah</button></td></tr>';
+    }).join('');
+  }
+
+  function link(loc) {
+    var u = location.href.split('?')[0].split('#')[0] + '?loc=' + loc;
+    if (sync.cfg && !sync.embedded) u += '&cfg=' + encodeURIComponent(b64e(JSON.stringify({ dbUrl: sync.cfg.dbUrl, root: sync.cfg.root })));
+    return u;
+  }
+  function renderSettings() {
+    var ae = document.activeElement;
+    if (!(ae && ae.classList.contains('pin-new'))) {
+      $('pin-list').innerHTML = '<div class="card" style="margin:0; padding:10px; background:#EFF6FF;"><b style="font-size:13px;">PIN Admin Pusat</b>' +
+        '<input class="inp pin-new" data-loc="admin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN baru" style="margin-top:6px;" />' +
+        (D.pins.admin === pinHash('admin', ADMIN_PIN_DEFAULT) ? '<div style="color:var(--red); font-size:12px; font-weight:700; margin-top:4px;">⚠ Masih 9999 — segera ganti</div>' : '') + '</div>' +
+        LOCATIONS.map(function (l) {
+          var def = D.pins.locs[l.id] === pinHash(l.id, l.pin);
+          return '<div class="card" style="margin:0; padding:10px;"><b style="font-size:13px;">' + esc(l.name) + '</b>' +
+            '<input class="inp pin-new" data-loc="' + l.id + '" type="password" inputmode="numeric" maxlength="6" placeholder="PIN baru' + (def ? ' (default ' + l.pin + ')' : '') + '" style="margin-top:6px;" />' +
+            '<button type="button" class="btn btn-sm" style="margin-top:6px; width:100%;" data-act="copy-link" data-loc="' + l.id + '">Salin Link</button></div>';
+        }).join('');
+    }
+    if (!ui.baseDraft) { ui.baseDraft = clone(D.baselines); }
+    $('base-locs').innerHTML = LOCATIONS.map(function (l) { return '<button type="button" class="loc-btn' + (l.id === ui.baseLoc ? ' active' : '') + '" data-act="base-loc" data-loc="' + l.id + '" style="padding:9px; font-size:13px;">' + esc(l.name) + '</button>'; }).join('');
+    if (!$('base-editor').contains(ae)) {
+      var b = ui.baseDraft[ui.baseLoc];
+      $('base-editor').innerHTML = '<div class="table-wrap"><table><thead><tr><th>No</th><th>Jenis Alat / Fasilitas</th><th style="width:120px;">Jumlah Unit</th></tr></thead><tbody>' +
+        HO_ITEMS.map(function (it) {
+          return '<tr><td>' + it.id + '</td><td>' + esc(it.name) + '</td><td><input type="number" min="0" class="inp base-num" data-id="' + it.id + '" value="' + int(b[it.id]) + '" style="padding:6px;" /></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    ['port', 'pj'].forEach(function (x) { if (ae !== $('meta-' + x)) $('meta-' + x).value = D.meta[x] || ''; });
+    var c = sync.cfg || {};
+    if (ae !== $('cfg-url')) $('cfg-url').value = c.dbUrl || '';
+    if (ae !== $('cfg-root')) $('cfg-root').value = c.root || '';
+    $('cfg-url').disabled = $('cfg-root').disabled = sync.embedded;
+    setStatus(sync.status);
+  }
+
+  function onRemote() {
+    if (ui.view === 'term' && unlocked(ui.loc) && ui.draft) {
+      var keep = ui.dirty; renderTerm(false);
+      if (!keep && !D.reports[ui.draftKey] && !ui.prefillFrom) { loadDraft(); renderNotice(); renderEquip(); }
+      renderSendbar();
+    } else if (ui.view === 'term') renderTerm(false);
+    if (ui.view === 'admin' && ui.admin && ui.adminTab === 'dash') renderDash();
+    if (ui.view === 'home') renderHome();
+  }
+
+  /* ==================== EXPORT EXCEL — FORMAT HO ==================== */
+  function loadScript(u) { return new Promise(function (res, rej) { if (window.ExcelJS) return res(); var s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  function fmtKet(n, nt, locLabel) { return (locLabel ? '[' + locLabel + '] ' : '') + n + ' unit: ' + (nt.ket || '-') + ' (est. siap ' + fmtDate(nt.est) + ')'; }
+
+  async function exportExcelFormatHO(locs) {
+    toast('Menyiapkan file Excel format resmi HO...');
+    try { await loadScript('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'); }
+    catch (e) { try { await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'); } catch (e2) { alert('Gagal memuat library ExcelJS. Pastikan koneksi internet aktif saat export.'); return; } }
+
+    var multi = locs.length > 1;
+    // Kop otomatis: tanggal update terakhir, vendor (Tim Pemeriksa) & pemeriksa dari laporan terakhir tiap lokasi
+    var lastMs = 0, lastTs = '', vendors = [], checkers = [];
+    locs.forEach(function (l) {
+      Object.keys(D.reports).forEach(function (k) { if (k.split('|')[0] !== l.id) return; var r = D.reports[k]; if (r.tsMs > lastMs || (!lastMs && !lastTs && r.ts)) { lastMs = r.tsMs; lastTs = r.ts; } });
+      var lt = latest(l.id); if (!lt) return;
+      if (lt.rep.vendor && vendors.indexOf(lt.rep.vendor) < 0) vendors.push(lt.rep.vendor);
+      if (lt.rep.karu && checkers.indexOf(lt.rep.karu) < 0) checkers.push(lt.rep.karu);
+    });
+    var fmtStamp = function (ms, fallback) {
+      if (!ms) return fallback ? fallback.replace(/^(\d{2})\/(\d{2})\/(\d{4})/, '$1 / $2 / $3') : '-';
+      var d = new Date(ms); return pad2(d.getDate()) + ' / ' + pad2(d.getMonth() + 1) + ' / ' + d.getFullYear() + '  ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    };
+    var inspDate = fmtStamp(lastMs, lastTs);
+    var wb = new window.ExcelJS.Workbook();
+    wb.calcProperties.fullCalcOnLoad = true;
+    var thinBorder = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+    var medHeaderBorder = { top: { style: 'medium' }, bottom: { style: 'medium' }, left: { style: 'thin' }, right: { style: 'thin' } };
+    var V = 'middle';
+
+    var totalBaseByItem = {}, initialBrokenByItem = {}, initialKet = {};
+    HO_ITEMS.forEach(function (it) { totalBaseByItem[it.id] = 0; initialBrokenByItem[it.id] = 0; initialKet[it.id] = []; });
+    locs.forEach(function (loc) {
+      var first = null;
+      for (var i = 0; i < SLOTS.length && !first; i++) first = D.reports[key(loc.id, SLOTS[i].d, SLOTS[i].s)] || null;
+      HO_ITEMS.forEach(function (it) {
+        totalBaseByItem[it.id] += int(D.baselines[loc.id][it.id]);
+        var n = brokenOf(first, loc.id, it.id); initialBrokenByItem[it.id] += n;
+        if (n) initialKet[it.id].push(fmtKet(n, first.notes[it.id] || {}, multi ? loc.name : ''));
+      });
+    });
+
+    // ---------------- SHEET 1 ----------------
+    var ws1 = wb.addWorksheet('Checklist Kesiapan (Awal)', { views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }] });
+    ws1.columns = [{ width: 6 }, { width: 38 }, { width: 48 }, { width: 13 }, { width: 15 }, { width: 13 }, { width: 14 }, { width: 16 }, { width: 30 }];
+
+    ws1.mergeCells('A1:I1');
+    ws1.getCell('A1').value = 'FORMULIR INSPEKSI KESIAPAN ALAT & FASILITAS PELABUHAN — ANGKUTAN NATARU 2026/2027';
+    ws1.getCell('A1').font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    ws1.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F294A' } };
+    ws1.getCell('A1').alignment = { horizontal: 'center', vertical: V };
+    ws1.getRow(1).height = 28;
+
+    ws1.mergeCells('A2:I2');
+    ws1.getCell('A2').value = 'Periode Operasional Posko Terpadu: H-7 Natal (18 Des 2026) s.d. H+7 Tahun Baru / Arus Balik (08 Jan 2027)';
+    ws1.getCell('A2').font = { name: 'Calibri', size: 10, color: { argb: 'FFE2E8F0' } };
+    ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F294A' } };
+    ws1.getCell('A2').alignment = { horizontal: 'center', vertical: V };
+    ws1.getRow(2).height = 18;
+
+    ws1.mergeCells('A4:B4'); ws1.getCell('A4').value = 'Nama Pelabuhan / Terminal:'; ws1.getCell('A4').font = { bold: true };
+    ws1.mergeCells('C4:E4'); ws1.getCell('C4').value = multi ? D.meta.port : 'PT IPC Terminal Petikemas — ' + locs[0].name;
+    ws1.mergeCells('F4:G4'); ws1.getCell('F4').value = 'Tanggal Inspeksi Awal:'; ws1.getCell('F4').font = { bold: true };
+    ws1.mergeCells('H4:I4'); ws1.getCell('H4').value = '';
+    ws1.mergeCells('A5:B5'); ws1.getCell('A5').value = 'Penanggung Jawab Operasi:'; ws1.getCell('A5').font = { bold: true };
+    ws1.mergeCells('C5:E5'); ws1.getCell('C5').value = D.meta.pj;
+    ws1.mergeCells('F5:G5'); ws1.getCell('F5').value = 'Tim Pemeriksa (ME / Ops):'; ws1.getCell('F5').font = { bold: true };
+    ws1.mergeCells('H5:I5'); ws1.getCell('H5').value = multi ? '' : (vendors.length ? vendors.join(', ') : '');
+
+    var h1 = ['No', 'Jenis Alat / Fasilitas Pelabuhan', 'Parameter Kelayakan & Standar Operasional', 'Total Unit', 'Unit Tersedia\n(Siap)', 'Unit Rusak /\nMaintenance', 'Tingkat\nKesiapan (%)', 'Status\nKelayakan', 'Tindak Lanjut / Keterangan'];
+    var r7 = ws1.getRow(7); r7.height = 30;
+    h1.forEach(function (txt, idx) {
+      var c = r7.getCell(idx + 1); c.value = txt;
+      c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+      c.alignment = { horizontal: 'center', vertical: V, wrapText: true };
+      c.border = medHeaderBorder;
+    });
+
+    var rowIdx1 = 8, lastCat1 = '', itemRowMapWs1 = {};
+    HO_ITEMS.forEach(function (it) {
+      if (it.cat !== lastCat1) {
+        lastCat1 = it.cat;
+        ws1.mergeCells(rowIdx1, 2, rowIdx1, 9);
+        var rc = ws1.getRow(rowIdx1); rc.height = 22;
+        rc.getCell(1).value = lastCat1 + '.'; rc.getCell(2).value = catName(lastCat1);
+        for (var col = 1; col <= 9; col++) {
+          var cell = rc.getCell(col);
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+          cell.alignment = { horizontal: col === 1 ? 'center' : 'left', vertical: V };
+          cell.border = thinBorder;
+        }
+        rowIdx1++;
+      }
+      itemRowMapWs1[it.id] = rowIdx1;
+      var r = ws1.getRow(rowIdx1), ket = initialKet[it.id];
+      r.height = ket.length > 1 ? Math.max(28, 14 * ket.length) : 28;
+      var zebra = (it.id % 2 === 0) ? 'FFF8FAFC' : 'FFFFFFFF';
+      var tot = totalBaseByItem[it.id], brk = initialBrokenByItem[it.id], rdy = Math.max(0, tot - brk);
+      r.getCell(1).value = it.id; r.getCell(2).value = it.name; r.getCell(3).value = it.param;
+      r.getCell(4).value = { formula: 'E' + rowIdx1 + '+F' + rowIdx1 };
+      r.getCell(5).value = rdy; r.getCell(6).value = brk;
+      r.getCell(7).value = { formula: 'IF(D' + rowIdx1 + '=0, 0, E' + rowIdx1 + '/D' + rowIdx1 + ')' };
+      r.getCell(8).value = { formula: 'IF(D' + rowIdx1 + '=0,"Belum Diisi",IF(F' + rowIdx1 + '=0,"SIAP OPERASI","SIAP BERSYARAT"))' };
+      r.getCell(9).value = ket.join('\n');
+      for (var c = 1; c <= 9; c++) {
+        var cell2 = r.getCell(c), bg = zebra;
+        if (c === 5) bg = 'FFDCFCE7'; if (c === 6) bg = 'FFFEE2E2';
+        cell2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell2.font = { name: 'Calibri', size: 10, bold: (c === 2 || c === 4 || c === 7 || c === 8) };
+        cell2.alignment = { horizontal: (c === 2 || c === 3 || c === 9) ? 'left' : 'center', vertical: V, wrapText: true };
+        cell2.border = thinBorder;
+        if (c === 4 || c === 5 || c === 6) cell2.numFmt = '#,##0';
+        if (c === 7) cell2.numFmt = '0.0%';
+      }
+      rowIdx1++;
+    });
+
+    ws1.mergeCells(rowIdx1, 1, rowIdx1, 3);
+    var rTot1 = ws1.getRow(rowIdx1); rTot1.height = 26;
+    rTot1.getCell(1).value = 'TOTAL KESELURUHAN UNIT & TINGKAT KESIAPAN AWAL';
+    rTot1.getCell(4).value = { formula: 'SUM(D8:D36)' };
+    rTot1.getCell(5).value = { formula: 'SUM(E8:E36)' };
+    rTot1.getCell(6).value = { formula: 'SUM(F8:F36)' };
+    rTot1.getCell(7).value = { formula: 'IF(D37=0,0,E37/D37)' };
+    rTot1.getCell(8).value = { formula: 'IF(D37=0,"-",IF(G37>=0.9,"OPTIMAL","PERLU PERBAIKAN"))' };
+    rTot1.getCell(9).value = 'Target kesiapan operasional minimal >= 90%';
+    for (var c3 = 1; c3 <= 9; c3++) {
+      var ct = rTot1.getCell(c3);
+      ct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      ct.font = { name: 'Calibri', size: 10, bold: true };
+      ct.alignment = { horizontal: c3 === 1 ? 'right' : (c3 === 9 ? 'left' : 'center'), vertical: V };
+      ct.border = medHeaderBorder;
+      if (c3 === 4 || c3 === 5 || c3 === 6) ct.numFmt = '#,##0';
+      if (c3 === 7) ct.numFmt = '0.0%';
+    }
+
+    ws1.mergeCells('A39:I39');
+    ws1.getCell('A39').value = "Petunjuk Pengisian: Isi kolom 'Unit Tersedia (Siap)' dan 'Unit Rusak' pada Sheet ini. Kolom Total Unit, Persentase Kesiapan, serta Baseline pada Sheet 'Log Harian Per Shift' akan terhitung otomatis.";
+    ws1.getCell('A39').font = { size: 9, color: { argb: 'FF334155' } };
+    ws1.mergeCells('A41:C41'); ws1.getCell('A41').value = multi ? 'Diperiksa Oleh (Teknik Pusat):' : 'Diperiksa Oleh (SPV On Duty):'; ws1.getCell('A41').font = { bold: true };
+    ws1.mergeCells('G41:I41'); ws1.getCell('G41').value = 'Disetujui Oleh (Kepala Posko / Manager Operasi):'; ws1.getCell('G41').font = { bold: true };
+    ws1.mergeCells('A44:C44'); ws1.getCell('A44').value = (!multi && checkers.length) ? '( ' + checkers.join(', ') + ' )' : '( .................................................. )';
+    ws1.mergeCells('G44:I44'); ws1.getCell('G44').value = '( .................................................. )';
+
+    // ---------------- SHEET 2 (137 Kolom) ----------------
+    var ws2 = wb.addWorksheet('Log Harian Per Shift', { views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }] });
+    ws2.getColumn(1).width = 5; ws2.getColumn(2).width = 36; ws2.getColumn(3).width = 12;
+
+    ws2.mergeCells(1, 1, 1, 137);
+    ws2.getCell(1, 1).value = 'LOG PEMANTAUAN HARIAN KESIAPAN ALAT PELABUHAN PER SHIFT KERJA — POSKO NATARU 2026/2027 (S.D. ARUS BALIK TAHUN BARU)';
+    ws2.getCell(1, 1).font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    ws2.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F294A' } };
+    ws2.getRow(1).height = 28;
+    ws2.mergeCells(2, 1, 2, 137);
+    ws2.getCell(2, 1).value = 'Periode: 18 Desember 2026 (H-7 Natal) s.d. 08 Januari 2027 (H+7 Tahun Baru / Arus Balik) | Pola 3 Shift: Shift 1 (08.00–16.00), Shift 2 (16.00–24.00), Shift 3 (24.00–08.00)';
+    ws2.getCell(2, 1).font = { name: 'Calibri', size: 10, color: { argb: 'FFE2E8F0' } };
+    ws2.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F294A' } };
+    ws2.getRow(2).height = 18;
+
+    ws2.mergeCells('A4:A6'); ws2.getCell('A4').value = 'No';
+    ws2.mergeCells('B4:B6'); ws2.getCell('B4').value = 'Jenis Alat / Fasilitas Pelabuhan';
+    ws2.mergeCells('C4:C6'); ws2.getCell('C4').value = 'Total Unit\n(Baseline)';
+    ['A4', 'B4', 'C4'].forEach(function (ref) {
+      var c = ws2.getCell(ref);
+      c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+      c.alignment = { horizontal: 'center', vertical: V, wrapText: true };
+      c.border = medHeaderBorder;
+    });
+
+    var shiftColors = ['FF1D4ED8', 'FF047857', 'FF6D28D9'];
+    POSKO_DATES.forEach(function (d, dIdx) {
+      var startCol = 4 + dIdx * 6;
+      ws2.mergeCells(4, startCol, 4, startCol + 5);
+      var cDate = ws2.getCell(4, startCol);
+      cDate.value = d.label;
+      cDate.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+      cDate.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F294A' } };
+      cDate.alignment = { horizontal: 'center', vertical: V };
+      cDate.border = medHeaderBorder;
+      SHIFTS.forEach(function (s, sIdx) {
+        var sCol = startCol + sIdx * 2;
+        ws2.mergeCells(5, sCol, 5, sCol + 1);
+        var cShift = ws2.getCell(5, sCol);
+        cShift.value = s.name + '\n(' + s.time.replace(' – ', '–') + ')';
+        cShift.font = { bold: true, size: 9, color: { argb: 'FFFFFFFF' } };
+        cShift.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: shiftColors[sIdx] } };
+        cShift.alignment = { horizontal: 'center', vertical: V, wrapText: true };
+        cShift.border = thinBorder;
+        ws2.getColumn(sCol).width = 6.5; ws2.getColumn(sCol + 1).width = 6.5;
+        var cSiap = ws2.getCell(6, sCol);
+        cSiap.value = 'Siap'; cSiap.font = { bold: true, size: 9, color: { argb: 'FF14532D' } };
+        cSiap.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+        cSiap.alignment = { horizontal: 'center', vertical: V }; cSiap.border = medHeaderBorder;
+        var cRusak = ws2.getCell(6, sCol + 1);
+        cRusak.value = 'Rusak'; cRusak.font = { bold: true, size: 9, color: { argb: 'FF7F1D1D' } };
+        cRusak.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+        cRusak.alignment = { horizontal: 'center', vertical: V }; cRusak.border = medHeaderBorder;
+      });
+    });
+
+    ws2.mergeCells(4, 136, 6, 136); ws2.getCell(4, 136).value = 'Rata-Rata\nKesiapan (%)'; ws2.getColumn(136).width = 14;
+    ws2.mergeCells(4, 137, 6, 137); ws2.getCell(4, 137).value = 'Catatan Kendala / Perbaikan Antar-Shift'; ws2.getColumn(137).width = 32;
+    [136, 137].forEach(function (col) {
+      var c = ws2.getCell(4, col);
+      c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+      c.alignment = { horizontal: 'center', vertical: V, wrapText: true };
+      c.border = medHeaderBorder;
+    });
+
+    // Kondisi tiap lokasi per shift: bila lokasi belum lapor di shift itu, dipakai laporan terakhirnya
+    var slotHasReport = SLOTS.map(function (sl) { return locs.some(function (l) { return !!D.reports[key(l.id, sl.d, sl.s)]; }); });
+    var eff = {};
+    locs.forEach(function (l) { var last = null; eff[l.id] = SLOTS.map(function (sl) { var r = D.reports[key(l.id, sl.d, sl.s)]; if (r) last = r; return last; }); });
+    var curBd = currentBreakdowns(locs);
+
+    var rowIdx2 = 7, lastCat2 = '';
+    HO_ITEMS.forEach(function (it) {
+      if (it.cat !== lastCat2) {
+        lastCat2 = it.cat;
+        ws2.mergeCells(rowIdx2, 2, rowIdx2, 137);
+        var rc = ws2.getRow(rowIdx2); rc.height = 21;
+        rc.getCell(1).value = lastCat2 + '.'; rc.getCell(2).value = catName(lastCat2);
+        for (var col = 1; col <= 137; col++) {
+          var cell = rc.getCell(col);
+          cell.font = { bold: true, size: 10 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+          cell.border = thinBorder;
+        }
+        rowIdx2++;
+      }
+      var r = ws2.getRow(rowIdx2);
+      var notes = curBd.filter(function (b) { return b.item.id === it.id; }).map(function (b) { return fmtKet(b.n, b.nt, multi ? b.loc.name : '') + ' — rusak sejak ' + slotLabel(b.since); });
+      r.height = notes.length > 1 ? Math.max(24, 14 * notes.length) : 24;
+      r.getCell(1).value = it.id; r.getCell(2).value = it.name;
+      r.getCell(3).value = { formula: "'Checklist Kesiapan (Awal)'!D" + itemRowMapWs1[it.id] };
+      SLOTS.forEach(function (sl, i) {
+        var colSiap = 4 + sl.d * 6 + (sl.s - 1) * 2, colRusak = colSiap + 1;
+        if (slotHasReport[i]) {
+          var agg = 0; locs.forEach(function (l) { agg += brokenOf(eff[l.id][i], l.id, it.id); });
+          r.getCell(colSiap).value = Math.max(0, totalBaseByItem[it.id] - agg);
+          r.getCell(colRusak).value = agg;
+        }
+        r.getCell(colSiap).border = thinBorder; r.getCell(colRusak).border = thinBorder;
+        r.getCell(colSiap).alignment = { horizontal: 'center', vertical: V };
+        r.getCell(colRusak).alignment = { horizontal: 'center', vertical: V };
+      });
+      r.getCell(136).value = { formula: 'IF(OR(C' + rowIdx2 + '=0, COUNTIFS($D$6:$EE$6,"Siap",D' + rowIdx2 + ':EE' + rowIdx2 + ',"<>")=0), 0, SUMIFS(D' + rowIdx2 + ':EE' + rowIdx2 + ',$D$6:$EE$6,"Siap") / (C' + rowIdx2 + ' * COUNTIFS($D$6:$EE$6,"Siap",D' + rowIdx2 + ':EE' + rowIdx2 + ',"<>")))' };
+      r.getCell(136).numFmt = '0.0%'; r.getCell(136).font = { bold: true };
+      r.getCell(136).alignment = { horizontal: 'center', vertical: V }; r.getCell(136).border = thinBorder;
+      r.getCell(137).value = notes.join('\n');
+      r.getCell(137).alignment = { horizontal: 'left', vertical: V, wrapText: true };
+      r.getCell(137).border = thinBorder;
+      [1, 2, 3].forEach(function (col) {
+        var c = r.getCell(col); c.border = thinBorder;
+        c.alignment = { horizontal: col === 2 ? 'left' : 'center', vertical: V };
+        if (col === 2 || col === 3) c.font = { bold: true };
+      });
+      rowIdx2++;
+    });
+
+    ws2.mergeCells('A36:B36');
+    ws2.getCell('A36').value = 'TOTAL UNIT SIAP vs RUSAK PER SHIFT'; ws2.getCell('A36').font = { bold: true };
+    for (var col2 = 3; col2 <= 135; col2++) {
+      var colLetter = ws2.getColumn(col2).letter, c4 = ws2.getCell(36, col2);
+      c4.value = { formula: 'SUM(' + colLetter + '7:' + colLetter + '35)' };
+      c4.font = { bold: true }; c4.numFmt = '#,##0';
+      c4.alignment = { horizontal: 'center', vertical: V }; c4.border = thinBorder;
+    }
+    // Rata-rata hanya alat yang punya unit (baseline > 0) agar persentase tidak turun karena item kosong
+    ws2.getCell(36, 136).value = { formula: 'IFERROR(AVERAGEIF(C7:C35,">0",EF7:EF35),0)' };
+    ws2.getCell(36, 136).numFmt = '0.0%'; ws2.getCell(36, 136).font = { bold: true };
+    ws2.getCell(36, 137).value = 'Rekapitulasi total seluruh peralatan';
+
+    ws2.mergeCells('A37:B37');
+    ws2.getCell('A37').value = 'TINGKAT KESIAPAN OPERASIONAL PER SHIFT (%)'; ws2.getCell('A37').font = { bold: true };
+    ws2.getCell('C37').value = 1; ws2.getCell('C37').numFmt = '0.0%';
+    for (var sCol = 4; sCol <= 134; sCol += 2) {
+      ws2.mergeCells(37, sCol, 37, sCol + 1);
+      var l1 = ws2.getColumn(sCol).letter, l2 = ws2.getColumn(sCol + 1).letter, cell5 = ws2.getCell(37, sCol);
+      cell5.value = { formula: 'IF((' + l1 + '36+' + l2 + '36)=0, 0, ' + l1 + '36/(' + l1 + '36+' + l2 + '36))' };
+      cell5.numFmt = '0.0%'; cell5.font = { bold: true };
+      cell5.alignment = { horizontal: 'center', vertical: V }; cell5.border = thinBorder;
+    }
+
+    var buf = await wb.xlsx.writeBuffer();
+    var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var n = new Date(), fname = 'Laporan_Kesiapan_Alat_Nataru_2026-2027_' + (multi ? 'Konsolidasi_IPCTPK' : locs[0].name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')) + '_' + n.getFullYear() + pad2(n.getMonth() + 1) + pad2(n.getDate()) + '_' + pad2(n.getHours()) + pad2(n.getMinutes()) + '.xlsx';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    toast('✔ Excel format HO terunduh: ' + fname);
+  }
+
+  function runExport(locs) { exportExcelFormatHO(locs).catch(function (err) { console.error(err); toast('Gagal membuat Excel: ' + (err && err.message), true); }); }
+
+  /* ==================== MODAL & CLIPBOARD ==================== */
+  function modal(title, html) { $('modal-title').textContent = title; $('modal-body').innerHTML = html; $('modal').classList.add('open'); }
+  function copy(text, msg) {
+    var ok = function () { toast(msg || 'Tersalin'); };
+    var fb = function () { var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Salin manual', true); } document.body.removeChild(t); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, fb); else fb();
+  }
+
+  /* ==================== EVENTS ==================== */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var act = el.getAttribute('data-act'), loc = el.getAttribute('data-loc');
+    switch (act) {
+      case 'open-loc': ui.loc = loc; ui.draftKey = null; var cs = currentSlot(); ui.d = cs.d; ui.s = cs.s; go('term'); break;
+      case 'unlock-area':
+        if (pinHash(ui.loc, $('pin-area').value) === D.pins.locs[ui.loc]) { device.unlocked[ui.loc] = D.pins.locs[ui.loc]; lsSet(LS + '_DEVICE', device); $('pin-area').value = ''; renderTerm(true); renderSendbar(); }
+        else { toast('PIN salah', true); $('pin-area').select(); }
+        break;
+      case 'lock-area':
+        if (!confirmLeave() || !confirm('Kunci perangkat ini? PIN harus dimasukkan lagi.')) return;
+        delete device.unlocked[ui.loc]; lsSet(LS + '_DEVICE', device); ui.dirty = false; ui.draft = null;
+        if (ui.fromLink) { renderTerm(true); renderSendbar(); } else go('home');
+        break;
+      case 'pick-shift':
+        var ns = int(el.getAttribute('data-s')); if (ns === ui.s || !confirmLeave()) return;
+        ui.s = ns; renderTerm(true); renderSendbar(); break;
+      case 'step':
+        var id = el.getAttribute('data-id'), dlt = parseInt(el.getAttribute('data-d'), 10), cur = int(ui.draft.broken[id]);
+        var max = int(ui.draft.total[id]), nv = Math.max(0, Math.min(max, cur + dlt)); if (nv === cur) return;
+        if (dlt < 0 && cur === 1 && ui.draft.notes[id] && ui.draft.notes[id].ket && !confirm('Semua unit alat ini sudah SIAP kembali? Keterangan kerusakan akan dihapus.')) return;
+        ui.draft.broken[id] = nv; fitNote(id); setDirty();
+        var y = window.scrollY; renderEquip(); window.scrollTo(0, y);
+        if (dlt > 0 && cur === 0) { ui.open[id] = true; renderEquip(); window.scrollTo(0, y); var f = document.querySelector('#eq-' + id + ' .n-fld'); if (f) f.focus({ preventScroll: true }); }
+        break;
+      case 'tog-ket':
+        var tid = el.getAttribute('data-id'); ui.open[tid] = !ui.open[tid];
+        var ys = window.scrollY; renderEquip(); window.scrollTo(0, ys);
+        if (ui.open[tid]) { var fi = document.querySelector('#eq-' + tid + ' .n-fld'); if (fi) fi.focus({ preventScroll: true }); }
+        break;
+      case 'send': send(); break;
+      case 'share-wa':
+        var rep = D.reports[ui.draftKey];
+        if (!rep || ui.dirty) { toast('Tekan KIRIM LAPORAN dulu', true); return; }
+        var txt = waText(ui.draftKey, rep);
+        modal('Kirim ke WhatsApp Pusat', '<textarea class="code" id="wa-txt" readonly>' + esc(txt) + '</textarea><div class="row">' +
+          '<a class="btn btn-success" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Buka WhatsApp</a>' +
+          '<button type="button" class="btn" data-act="copy-wa">Salin Teks</button></div>');
+        break;
+      case 'copy-wa': copy($('wa-txt').value, 'Tersalin — tempel di grup WA Pusat'); break;
+      case 'close-modal': $('modal').classList.remove('open'); break;
+      case 'go-admin': if (!confirmLeave()) return; ui.dirty = false; ui.draft = null; go('admin'); break;
+      case 'go-home': go('home'); break;
+      case 'unlock-admin':
+        if (pinHash('admin', $('pin-admin').value) === D.pins.admin) { ui.admin = true; $('pin-admin').value = ''; try { sessionStorage.setItem(LS + '_ADM', D.pins.admin); } catch (x) {} ui.baseDraft = null; renderAdmin(); }
+        else { toast('PIN salah', true); $('pin-admin').select(); }
+        break;
+      case 'admin-logout': ui.admin = false; try { sessionStorage.removeItem(LS + '_ADM'); } catch (x) {} go('home'); break;
+      case 'admin-tab': ui.adminTab = el.getAttribute('data-tab'); ui.baseDraft = null; $('base-editor').innerHTML = ''; renderAdmin(); break;
+      case 'admin-open-loc': ui.loc = loc; ui.draftKey = null; ui.d = ui.dashDate; ui.s = currentSlot().s; go('term'); break;
+      case 'export-excel': runExport(scope()); break;
+      case 'export-loc': runExport(LOCATIONS.filter(function (l) { return l.id === loc; })); break;
+      case 'export-term':
+        if (ui.dirty) { toast('Tekan KIRIM LAPORAN dulu agar data terbaru ikut di Excel', true); return; }
+        runExport(LOCATIONS.filter(function (l) { return l.id === ui.loc; })); break;
+      case 'copy-link': copy(link(loc), 'Link ' + locName(loc) + ' tersalin. Kirim PIN secara terpisah.'); break;
+      case 'save-pins':
+        var bad = false, n = 0;
+        document.querySelectorAll('.pin-new').forEach(function (i) {
+          var v = i.value.trim(); if (!v) return;
+          if (!/^\d{4,6}$/.test(v)) { bad = true; i.classList.add('invalid'); return; }
+          var l = i.getAttribute('data-loc');
+          if (l === 'admin') { commit('pins/admin', pinHash('admin', v)); try { sessionStorage.setItem(LS + '_ADM', D.pins.admin); } catch (x) {} }
+          else commit('pins/locs/' + l, pinHash(l, v));
+          n++;
+        });
+        if (bad) { toast('PIN harus 4–6 angka', true); return; }
+        $('pin-list').innerHTML = ''; renderSettings(); toast(n ? n + ' PIN diperbarui' : 'Tidak ada perubahan'); break;
+      case 'base-loc': ui.baseLoc = loc; $('base-editor').innerHTML = ''; renderSettings(); break;
+      case 'reset-simalat':
+        if (!confirm('Isi ulang jumlah unit dari data SIMALAT? (Belum tersimpan sampai klik Simpan)')) return;
+        var df = defaults(); ui.baseDraft = df.baselines; $('base-editor').innerHTML = ''; renderSettings(); break;
+      case 'save-baseline': commit('baselines', ui.baseDraft); ui.baseDraft = null; $('base-editor').innerHTML = ''; renderSettings(); toast('Jumlah unit disimpan'); break;
+      case 'save-meta': commit('meta', Object.assign({}, D.meta, { port: $('meta-port').value.trim(), pj: $('meta-pj').value.trim() })); toast('Kop laporan disimpan'); break;
+      case 'gen-root': var a8 = new Uint8Array(9); crypto.getRandomValues(a8); $('cfg-root').value = 'nataru2026-' + Array.prototype.map.call(a8, function (x) { return ('0' + x.toString(36)).slice(-2); }).join(''); break;
+      case 'save-cfg':
+        var u = $('cfg-url').value.trim(), r = $('cfg-root').value.trim();
+        if (!/^https:\/\/[^\s/]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(u)) { toast('URL database tidak valid', true); return; }
+        if (!/^[A-Za-z0-9-]{12,}$/.test(r)) { toast('Kode ruang min. 12 karakter (huruf/angka/-)', true); return; }
+        var first = !sync.cfg; lsSet(LS + '_CFG', { dbUrl: u, root: r }); remote = null; connect();
+        if (first) { ['baselines', 'fleet', 'pins', 'meta'].forEach(function (k) { if (tree[k]) commit(k, tree[k]); }); Object.keys(toObj(tree.reports)).forEach(function (k) { commit('reports/' + k, tree.reports[k]); }); }
+        toast('Tersambung. Salin ulang link tiap lokasi.'); renderSettings(); break;
+      case 'open-wa-import':
+        modal('Gabung Laporan dari WhatsApp', '<p class="muted">Tempel satu atau banyak pesan WA dari terminal sekaligus.</p><textarea class="code" id="wa-in"></textarea><button type="button" class="btn btn-primary" data-act="do-import">Gabungkan</button><div id="wa-res" style="margin-top:8px; font-size:13px;"></div>');
+        break;
+      case 'do-import':
+        var re = /NATARU1:([A-Za-z0-9+/=]+)/g, m, ok = 0, fail = 0, txtIn = $('wa-in').value;
+        while ((m = re.exec(txtIn))) {
+          try {
+            var o = JSON.parse(b64d(m[1])), p = String(o.k).split('|');
+            if (p.length !== 3 || !isLoc(p[0]) || !POSKO_DATES.some(function (d) { return d.key === p[1]; }) || [1, 2, 3].indexOf(int(p[2])) < 0) throw 0;
+            var nr = normReport(o.r); if (!nr) throw 0;
+            commit('reports/' + o.k, nr); ok++;
+          } catch (x) { fail++; }
+        }
+        $('wa-res').innerHTML = ok ? '<b style="color:var(--green);">✔ ' + ok + ' laporan digabung.</b>' + (fail ? ' <span style="color:var(--red);">' + fail + ' kode rusak.</span>' : '') : '<span style="color:var(--red);">Tidak ada kode valid.</span>';
+        break;
+      case 'backup':
+        var bl = new Blob([JSON.stringify({ app: 'IPCTPK-NATARU-SIMPLE', at: nowStamp(), data: tree })], { type: 'application/json' });
+        var ab = document.createElement('a'); ab.href = URL.createObjectURL(bl); ab.download = 'Backup_Posko_Nataru.json'; ab.click(); break;
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.classList.contains('n-fld')) { var nt = ui.draft.notes[t.getAttribute('data-id')]; if (nt) { nt[t.getAttribute('data-f')] = t.value; if (t.value.trim()) t.classList.remove('invalid'); setDirty(); updKetLine(t.getAttribute('data-id')); } }
+    else if (t.classList.contains('tot-inp')) {
+      var id = t.getAttribute('data-id'); ui.draft.total[id] = Math.min(999, int(t.value)); fitNote(id); setDirty(); renderSummary();
+    }
+    else if (t.id === 'inp-vendor') { ui.draft.vendor = t.value; if (t.value.trim()) t.classList.remove('invalid'); setDirty(); }
+    else if (t.id === 'inp-karu') { ui.draft.karu = t.value; if (t.value.trim()) t.classList.remove('invalid'); setDirty(); }
+    else if (t.classList.contains('base-num')) ui.baseDraft[ui.baseLoc][t.getAttribute('data-id')] = int(t.value);
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.classList.contains('tot-inp')) { var y0 = window.scrollY; t.value = int(ui.draft.total[t.getAttribute('data-id')]); renderEquip(); window.scrollTo(0, y0); return; }
+    if (t.id === 'sel-date') { var v = int(t.value); if (v === ui.d) return; if (!confirmLeave()) { t.value = ui.d; return; } ui.d = v; renderTerm(true); renderSendbar(); }
+    else if (t.id === 'dash-loc') { ui.dashLoc = t.value; renderDash(); }
+    else if (t.id === 'dash-date') { ui.dashDate = int(t.value); renderDash(); }
+    else if (t.id === 'backup-file' && t.files[0]) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        try { var o = JSON.parse(fr.result); if (!o.data) throw 0; if (!confirm('Pulihkan backup ' + o.at + '?')) return;
+          ['baselines', 'fleet', 'pins', 'meta'].forEach(function (k) { if (o.data[k]) commit(k, o.data[k]); });
+          Object.keys(toObj(o.data.reports)).forEach(function (k) { commit('reports/' + k, o.data.reports[k]); });
+          ui.baseDraft = null; renderAdmin(); toast('Backup dipulihkan');
+        } catch (x) { toast('File backup tidak valid', true); }
+        t.value = '';
+      };
+      fr.readAsText(t.files[0]);
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') $('modal').classList.remove('open');
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'pin-area') document.querySelector('[data-act=unlock-area]').click();
+    if (e.target.id === 'pin-admin') document.querySelector('[data-act=unlock-admin]').click();
+  });
+  window.addEventListener('beforeunload', function (e) { if (ui.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ==================== INIT ==================== */
+  sync.queue.forEach(function (q) { tree = setAt(tree, q.path, clone(q.value)); });
+  rebuild();
+  try { var adm = sessionStorage.getItem(LS + '_ADM'); ui.admin = !!adm && adm === D.pins.admin; } catch (e) {}
+  var cs0 = currentSlot(); ui.d = cs0.d; ui.s = cs0.s; ui.dashDate = cs0.d;
+  connect();
+  var qLoc = new URLSearchParams(location.search).get('loc');
+  if (qLoc && isLoc(qLoc)) { ui.loc = qLoc; ui.fromLink = true; go('term'); } else go('home');
+})();
+</script>
+</body>
+</html>
