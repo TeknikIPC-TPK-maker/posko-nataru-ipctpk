@@ -234,8 +234,9 @@
       <!-- PENGATURAN -->
       <div id="tab-set" class="hidden">
         <div class="card">
-          <div class="card-title"><span>1. Link &amp; PIN Tiap Lokasi</span><button type="button" class="btn btn-success" data-act="save-pins">Simpan PIN Baru</button></div>
-          <p class="muted" style="margin-bottom:10px;">Kirim <b>link</b> ke Karu tiap lokasi, dan <b>PIN</b> secara terpisah. Kolom PIN dikosongkan bila tidak diubah (4–6 angka).</p>
+          <div class="card-title"><span>1. Alamat Aplikasi &amp; PIN Tiap Lokasi</span><button type="button" class="btn btn-success" data-act="save-pins">Simpan PIN Baru</button></div>
+          <p class="muted" style="margin-bottom:10px;" id="pin-help">Semua lokasi memakai <b>satu alamat aplikasi yang sama</b>. SPV membuka alamat itu, memilih lokasinya, lalu memasukkan <b>PIN lokasinya</b>. Isi PIN baru (4–6 angka) lalu klik Simpan; kolom yang dikosongkan berarti PIN tidak diubah.</p>
+          <div class="row" style="margin-bottom:12px;"><button type="button" class="btn btn-navy" data-act="copy-admin-link">Salin Alamat Aplikasi</button><span class="muted" id="app-url"></span></div>
           <div id="pin-list" class="loc-grid"></div>
         </div>
 
@@ -264,7 +265,7 @@
           <div class="row" style="margin-top:10px;">
             <button type="button" class="btn btn-primary" data-act="save-cfg">Simpan &amp; Hubungkan</button>
             <button type="button" class="btn" data-act="gen-root">Buat Kode Ruang Acak</button>
-            <button type="button" class="btn" data-act="copy-admin-link">Salin Link Panel Pusat</button>
+            <button type="button" class="btn" data-act="copy-admin-link" id="btn-admin-link">Salin Link Panel Pusat</button>
           </div>
           <p class="muted" style="margin-top:8px;" id="cfg-note">Data diperbarui otomatis tiap ±8 detik. Link lokasi &amp; link Panel Pusat sudah membawa pengaturan ini, jadi perangkat lain cukup membuka link-nya.</p>
         </div>
@@ -849,7 +850,7 @@
           var def = D.pins.locs[l.id] === pinHash(l.id, l.pin);
           return '<div class="card" style="margin:0; padding:10px;"><b style="font-size:13px;">' + esc(l.name) + '</b>' +
             '<input class="inp pin-new" data-loc="' + l.id + '" type="password" inputmode="numeric" maxlength="6" placeholder="PIN baru' + (def ? ' (default ' + l.pin + ')' : '') + '" style="margin-top:6px;" />' +
-            '<button type="button" class="btn btn-sm" style="margin-top:6px; width:100%;" data-act="copy-link" data-loc="' + l.id + '">Salin Link</button></div>';
+            '</div>';
         }).join('');
     }
     if (!ui.baseDraft) { ui.baseDraft = clone(D.baselines); }
@@ -867,8 +868,10 @@
     if (ae !== $('cfg-key')) $('cfg-key').value = c.key || '';
     if (ae !== $('cfg-root')) $('cfg-root').value = c.room || '';
     $('cfg-url').disabled = $('cfg-key').disabled = $('cfg-root').disabled = sync.embedded;
+    show('btn-admin-link', !sync.embedded);
     if (sync.embedded) $('cfg-note').textContent = 'Pengaturan database sudah tertanam di aplikasi: semua HP & laptop yang membuka alamat situs otomatis tersambung. Data diperbarui tiap ±8 detik.';
     setStatus(sync.status);
+    $('app-url').textContent = adminLink().length < 90 ? adminLink() : '';
     $('rep-count').textContent = Object.keys(D.reports).length + ' laporan tersimpan';
     $('chk-training').checked = training();
   }
@@ -1273,7 +1276,7 @@
         var first = !sync.cfg; lsSet(LS + '_CFG', { url: u, key: kk, room: r }); connect();
         if (first) { ['baselines', 'fleet', 'pins', 'meta'].forEach(function (k) { if (tree[k]) commit(k, tree[k]); }); Object.keys(toObj(tree.reports)).forEach(function (k) { commit('reports/' + k, tree.reports[k]); }); }
         toast('Disimpan. Salin ulang link tiap lokasi & link Panel Pusat.'); renderSettings(); break;
-      case 'copy-admin-link': copy(adminLink(), 'Link Panel Pusat tersalin (PIN admin tetap diperlukan)'); break;
+      case 'copy-admin-link': copy(adminLink(), sync.embedded ? 'Alamat aplikasi tersalin. Kirim ke SPV, PIN dikirim terpisah.' : 'Link tersalin (PIN tetap diperlukan)'); break;
       case 'open-wa-import':
         modal('Gabung Laporan dari WhatsApp', '<p class="muted">Tempel satu atau banyak pesan WA dari terminal sekaligus.</p><textarea class="code" id="wa-in"></textarea><button type="button" class="btn btn-primary" data-act="do-import">Gabungkan</button><div id="wa-res" style="margin-top:8px; font-size:13px;"></div>');
         break;
