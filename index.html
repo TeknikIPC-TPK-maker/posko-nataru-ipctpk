@@ -252,15 +252,18 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>4. Sinkron Real-Time (Firebase)</span><span id="sync-badge" class="badge b-no"></span></div>
+          <div class="card-title"><span>4. Database Online (Supabase)</span><span id="sync-badge" class="badge b-no"></span></div>
           <div class="grid2">
-            <div><label class="field-label">URL Realtime Database</label><input id="cfg-url" class="inp" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app" /></div>
-            <div><label class="field-label">Kode Ruang Data (rahasia)</label><input id="cfg-root" class="inp" placeholder="nataru2026-xxxxxx" /></div>
+            <div><label class="field-label">Project URL</label><input id="cfg-url" class="inp" placeholder="https://abcdefgh.supabase.co" autocomplete="off" /></div>
+            <div><label class="field-label">Publishable key</label><input id="cfg-key" class="inp" placeholder="sb_publishable_..." autocomplete="off" /></div>
+            <div><label class="field-label">Kode Ruang Data (rahasia, min. 12 karakter)</label><input id="cfg-root" class="inp" placeholder="nataru2026-xxxxxx" autocomplete="off" /></div>
           </div>
           <div class="row" style="margin-top:10px;">
             <button type="button" class="btn btn-primary" data-act="save-cfg">Simpan &amp; Hubungkan</button>
             <button type="button" class="btn" data-act="gen-root">Buat Kode Ruang Acak</button>
+            <button type="button" class="btn" data-act="copy-admin-link">Salin Link Panel Pusat</button>
           </div>
+          <p class="muted" style="margin-top:8px;">Data diperbarui otomatis tiap ±8 detik. Link lokasi &amp; link Panel Pusat sudah membawa pengaturan ini, jadi perangkat lain cukup membuka link-nya.</p>
         </div>
 
         <div class="card">
@@ -294,7 +297,7 @@
   'use strict';
 
   /* Opsional: isi agar semua perangkat otomatis tersambung tanpa link khusus */
-  var EMBEDDED_CONFIG = { dbUrl: '', root: '' };
+  var EMBEDDED_CONFIG = { url: '', key: '', room: '' }; // JANGAN diisi bila repo GitHub publik
 
   /* ==================== MASTER DATA ==================== */
   var LOCATIONS = [
@@ -465,16 +468,27 @@
     return root;
   }
 
-  /* ==================== SINKRON (Firebase Realtime DB, REST + streaming) ==================== */
-  var sync = { cfg: null, es: null, status: 'local', queue: lsGet(LS + '_QUEUE', []), busy: false, timer: null, embedded: false };
+  /* ==================== SINKRON (Supabase: REST + polling) ====================
+     Tabel public.posko_kv (room, path, data jsonb, updated_at). Setiap "path" pohon data = 1 baris.
+     Akses dibatasi RLS: header x-posko-room harus sama dengan kolom room (Kode Ruang Data). */
+  var POLL_MS = 8000;
+  var sync = { cfg: null, status: 'local', queue: lsGet(LS + '_QUEUE', []), busy: false, timer: null, poll: null, since: null, seen: {}, pulling: false, embedded: false, err: '' };
+  function validCfg(c) { return !!(c && c.url && c.key && c.room); }
   function resolveCfg() {
-    if (EMBEDDED_CONFIG.dbUrl && EMBEDDED_CONFIG.root) { sync.embedded = true; return EMBEDDED_CONFIG; }
-    try { var p = new URLSearchParams(location.search).get('cfg'); if (p) { var c = JSON.parse(b64d(p)); if (c.dbUrl && c.root) { lsSet(LS + '_CFG', c); return c; } } } catch (e) {}
-    var s = lsGet(LS + '_CFG', null); return s && s.dbUrl && s.root ? s : null;
+    if (validCfg(EMBEDDED_CONFIG)) { sync.embedded = true; return EMBEDDED_CONFIG; }
+    try { var p = new URLSearchParams(location.search).get('cfg'); if (p) { var c = JSON.parse(b64d(p)); if (validCfg(c)) { lsSet(LS + '_CFG', c); return c; } } } catch (e) {}
+    var s = lsGet(LS + '_CFG', null); return validCfg(s) ? s : null;
   }
-  function url(path) {
-    return sync.cfg.dbUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(sync.cfg.root) +
-      String(path || '').split('/').filter(Boolean).map(function (x) { return '/' + encodeURIComponent(x); }).join('') + '.json';
+  function sbHeaders(extra) {
+    var h = { apikey: sync.cfg.key, 'x-posko-room': sync.cfg.room, 'Content-Type': 'application/json' };
+    if (/^eyJ/.test(sync.cfg.key)) h.Authorization = 'Bearer ' + sync.cfg.key; // key lama (anon JWT)
+    return Object.assign(h, extra || {});
+  }
+  function sbUrl(q) { return sync.cfg.url.replace(/\/+$/, '').replace(/\/rest\/v1$/, '') + '/rest/v1/posko_kv' + q; }
+  function errText(code) {
+    if (code === 401 || code === 403) return 'Key / izin ditolak (cek Publishable key & SQL)';
+    if (code === 404) return 'Tabel posko_kv belum dibuat (jalankan SQL)';
+    return 'Sinyal putus';
   }
   function setStatus(st) {
     sync.status = st;
@@ -482,23 +496,50 @@
     if (st === 'local') txt = 'Belum tersambung ke Pusat';
     else if (st === 'online') { txt = q ? 'Mengirim…' : 'Tersambung ke Pusat'; cls = 'online'; }
     else if (st === 'connecting') txt = 'Menghubungkan…';
-    else { txt = q ? 'Sinyal putus — ' + q + ' laporan menunggu terkirim' : 'Sinyal putus — mencoba lagi'; cls = 'error'; }
+    else { txt = (sync.err || 'Sinyal putus') + (q ? ' — ' + q + ' laporan menunggu terkirim' : ' — mencoba lagi'); cls = 'error'; }
     $('sync-dot').className = 'dot ' + cls; $('sync-label').textContent = txt;
     var b = $('sync-badge'); b.textContent = txt; b.className = 'badge ' + (cls === 'online' ? 'b-ok' : cls === 'error' ? 'b-bad' : 'b-no');
   }
-  function connect() {
-    if (sync.es) { sync.es.close(); sync.es = null; }
-    sync.cfg = resolveCfg();
-    if (!sync.cfg) { setStatus('local'); return; }
-    setStatus('connecting');
-    var es = new EventSource(url('')); sync.es = es;
-    var onEv = function (patch) { return function (ev) { try { var m = JSON.parse(ev.data); applyRemote(m.path, m.data, patch); setStatus('online'); } catch (e) {} }; };
-    es.addEventListener('put', onEv(false)); es.addEventListener('patch', onEv(true));
-    es.onopen = function () { setStatus('online'); flush(); };
-    es.onerror = function () { setStatus('error'); };
+  function rowsFor(path, value) {
+    var rows = [];
+    if ((path === 'baselines' || path === 'fleet') && value && typeof value === 'object') Object.keys(value).forEach(function (k) { rows.push({ path: path + '/' + k, data: value[k] }); });
+    else if (path === 'pins' && value && typeof value === 'object') {
+      if (value.admin) rows.push({ path: 'pins/admin', data: value.admin });
+      Object.keys(value.locs || {}).forEach(function (k) { rows.push({ path: 'pins/locs/' + k, data: value.locs[k] }); });
+    } else rows.push({ path: path, data: value });
+    return rows;
   }
-  function applyRemote(path, data, patch) {
-    if (path === '/' && !patch) remote = data || {}; else remote = setAt(remote || {}, path, clone(data), patch);
+  function connect() {
+    clearInterval(sync.poll); sync.cfg = resolveCfg(); sync.since = null; sync.seen = {}; remote = null;
+    if (!sync.cfg) { setStatus('local'); return; }
+    setStatus('connecting'); pull(); sync.poll = setInterval(pull, POLL_MS);
+  }
+  function pull() {
+    if (!sync.cfg || sync.pulling) return;
+    sync.pulling = true;
+    var got = [], page = 0, first = remote === null;
+    var step = function () {
+      var q = '?select=path,data,updated_at&room=eq.' + encodeURIComponent(sync.cfg.room) +
+        (sync.since ? '&updated_at=gte.' + encodeURIComponent(sync.since) : '') + '&order=updated_at.asc,path.asc&limit=1000&offset=' + page * 1000;
+      return fetch(sbUrl(q), { headers: sbHeaders(), cache: 'no-store' })
+        .then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.code = r.status; throw e; } return r.json(); })
+        .then(function (rows) { got = got.concat(rows); if (rows.length === 1000) { page++; return step(); } });
+    };
+    step().then(function () {
+      sync.pulling = false; sync.err = '';
+      if (remote === null) remote = {};
+      var changed = 0;
+      got.forEach(function (r) {
+        if (sync.seen[r.path] === r.updated_at) return;
+        sync.seen[r.path] = r.updated_at; remote = setAt(remote, r.path, r.data); changed++;
+        if (!sync.since || r.updated_at > sync.since) sync.since = r.updated_at;
+      });
+      setStatus('online');
+      if (changed || first) applyRemote();
+      flush();
+    }).catch(function (e) { sync.pulling = false; sync.err = errText(e.code); setStatus('error'); });
+  }
+  function applyRemote() {
     tree = clone(remote) || {};
     sync.queue.forEach(function (q) { tree = setAt(tree, q.path, clone(q.value)); });
     lsSet(LS + '_DATA', tree); rebuild(); onRemote();
@@ -513,12 +554,20 @@
   function flush() {
     if (!sync.cfg || sync.busy || !sync.queue.length) return;
     sync.busy = true; var q = sync.queue[0];
-    fetch(url(q.path), { method: 'PUT', body: JSON.stringify(q.value), headers: { 'Content-Type': 'application/json' } })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); })
-      .then(function () { sync.queue = sync.queue.filter(function (x) { return x !== q; }); lsSet(LS + '_QUEUE', sync.queue); sync.busy = false; setStatus('online'); flush(); if (ui.view === 'term') renderSendbar(); })
-      .catch(function () { sync.busy = false; setStatus('error'); clearTimeout(sync.timer); sync.timer = setTimeout(flush, 10000); });
+    var body = rowsFor(q.path, q.value).map(function (r) { return { room: sync.cfg.room, path: r.path, data: r.data }; });
+    fetch(sbUrl('?on_conflict=room,path'), { method: 'POST', headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }), body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.code = r.status; throw e; } })
+      .then(function () {
+        sync.queue = sync.queue.filter(function (x) { return x !== q; }); lsSet(LS + '_QUEUE', sync.queue);
+        remote = setAt(remote || {}, q.path, clone(q.value));
+        sync.busy = false; sync.err = ''; setStatus('online');
+        if (sync.queue.length) flush(); else setTimeout(pull, 300);
+        if (ui.view === 'term') renderSendbar();
+      })
+      .catch(function (e) { sync.busy = false; sync.err = errText(e.code); setStatus('error'); clearTimeout(sync.timer); sync.timer = setTimeout(flush, 10000); });
   }
-  window.addEventListener('online', flush);
+  window.addEventListener('online', function () { flush(); pull(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
 
   /* ==================== STATE UI ==================== */
   var device = lsGet(LS + '_DEVICE', { unlocked: {} });
@@ -757,9 +806,14 @@
     }).join('');
   }
 
+  function adminLink() {
+    var u = location.href.split('?')[0].split('#')[0];
+    if (sync.cfg && !sync.embedded) u += '?cfg=' + encodeURIComponent(b64e(JSON.stringify({ url: sync.cfg.url, key: sync.cfg.key, room: sync.cfg.room })));
+    return u;
+  }
   function link(loc) {
     var u = location.href.split('?')[0].split('#')[0] + '?loc=' + loc;
-    if (sync.cfg && !sync.embedded) u += '&cfg=' + encodeURIComponent(b64e(JSON.stringify({ dbUrl: sync.cfg.dbUrl, root: sync.cfg.root })));
+    if (sync.cfg && !sync.embedded) u += '&cfg=' + encodeURIComponent(b64e(JSON.stringify({ url: sync.cfg.url, key: sync.cfg.key, room: sync.cfg.room })));
     return u;
   }
   function renderSettings() {
@@ -786,9 +840,10 @@
     }
     ['port', 'pj'].forEach(function (x) { if (ae !== $('meta-' + x)) $('meta-' + x).value = D.meta[x] || ''; });
     var c = sync.cfg || {};
-    if (ae !== $('cfg-url')) $('cfg-url').value = c.dbUrl || '';
-    if (ae !== $('cfg-root')) $('cfg-root').value = c.root || '';
-    $('cfg-url').disabled = $('cfg-root').disabled = sync.embedded;
+    if (ae !== $('cfg-url')) $('cfg-url').value = c.url || '';
+    if (ae !== $('cfg-key')) $('cfg-key').value = c.key || '';
+    if (ae !== $('cfg-root')) $('cfg-root').value = c.room || '';
+    $('cfg-url').disabled = $('cfg-key').disabled = $('cfg-root').disabled = sync.embedded;
     setStatus(sync.status);
   }
 
@@ -1184,12 +1239,15 @@
       case 'save-meta': commit('meta', Object.assign({}, D.meta, { port: $('meta-port').value.trim(), pj: $('meta-pj').value.trim() })); toast('Kop laporan disimpan'); break;
       case 'gen-root': var a8 = new Uint8Array(9); crypto.getRandomValues(a8); $('cfg-root').value = 'nataru2026-' + Array.prototype.map.call(a8, function (x) { return ('0' + x.toString(36)).slice(-2); }).join(''); break;
       case 'save-cfg':
-        var u = $('cfg-url').value.trim(), r = $('cfg-root').value.trim();
-        if (!/^https:\/\/[^\s/]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(u)) { toast('URL database tidak valid', true); return; }
+        var u = $('cfg-url').value.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '').replace(/\/+$/, ''), kk = $('cfg-key').value.trim().replace(/\s+/g, ''), r = $('cfg-root').value.trim();
+        $('cfg-url').value = u;
+        if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u)) { toast('Project URL harus seperti https://abcdefgh.supabase.co', true); return; }
+        if (kk.length < 20) { toast('Publishable key belum benar (diawali sb_publishable_)', true); return; }
         if (!/^[A-Za-z0-9-]{12,}$/.test(r)) { toast('Kode ruang min. 12 karakter (huruf/angka/-)', true); return; }
-        var first = !sync.cfg; lsSet(LS + '_CFG', { dbUrl: u, root: r }); remote = null; connect();
+        var first = !sync.cfg; lsSet(LS + '_CFG', { url: u, key: kk, room: r }); connect();
         if (first) { ['baselines', 'fleet', 'pins', 'meta'].forEach(function (k) { if (tree[k]) commit(k, tree[k]); }); Object.keys(toObj(tree.reports)).forEach(function (k) { commit('reports/' + k, tree.reports[k]); }); }
-        toast('Tersambung. Salin ulang link tiap lokasi.'); renderSettings(); break;
+        toast('Disimpan. Salin ulang link tiap lokasi & link Panel Pusat.'); renderSettings(); break;
+      case 'copy-admin-link': copy(adminLink(), 'Link Panel Pusat tersalin (PIN admin tetap diperlukan)'); break;
       case 'open-wa-import':
         modal('Gabung Laporan dari WhatsApp', '<p class="muted">Tempel satu atau banyak pesan WA dari terminal sekaligus.</p><textarea class="code" id="wa-in"></textarea><button type="button" class="btn btn-primary" data-act="do-import">Gabungkan</button><div id="wa-res" style="margin-top:8px; font-size:13px;"></div>');
         break;
