@@ -168,6 +168,36 @@
     .dash-filters { width:100%; } .dash-filters select, .dash-filters .btn { flex:1 1 100%; }
     .dash-title { font-size:17px; }
   }
+  .lrows { display:flex; flex-direction:column; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .lr { display:grid; grid-template-columns:minmax(170px, 1.6fr) 62px minmax(90px, 1.4fr) 118px 74px minmax(120px, 1.3fr) 70px; gap:12px; align-items:center; padding:8px 12px; border-bottom:1px solid #EEF2F7; font-size:13px; background:#fff; }
+  .lr:last-child { border-bottom:none; }
+  .lr:hover { background:#F8FAFC; }
+  .lr.idle { color:#94A3B8; }
+  .lr .nm { font-weight:700; color:var(--navy); line-height:1.2; min-width:0; }
+  .lr.idle .nm { color:#64748B; font-weight:600; }
+  .lr .st { display:flex; align-items:center; gap:3px; font-size:11px; font-weight:700; margin-top:2px; }
+  .lr .pc { font-size:16px; font-weight:800; text-align:right; }
+  .lr .bar { height:6px; background:#E2E8F0; border-radius:99px; position:relative; }
+  .lr .bar > i { display:block; height:100%; border-radius:99px; }
+  .lr .bar .tgt { position:absolute; top:-3px; left:90%; width:2px; height:12px; background:var(--navy); opacity:.55; border-radius:1px; }
+  .lr .un { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .lr .sd { display:flex; gap:4px; }
+  .lr .sd b { width:20px; height:20px; border-radius:50%; font-size:10.5px; display:inline-flex; align-items:center; justify-content:center; background:#F1F5F9; color:#94A3B8; font-weight:800; }
+  .lr .sd b.ok { background:#16A34A; color:#fff; }
+  .lr .who { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lr .ac { display:flex; gap:4px; justify-content:flex-end; }
+  .ib { width:30px; height:30px; border-radius:8px; border:1px solid var(--border); background:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); }
+  .ib:hover { border-color:var(--blue); color:var(--blue); }
+  .ib.xl { color:var(--green); border-color:#BBF7D0; } .ib.xl:hover { background:var(--green-bg); }
+  .lhead { display:grid; grid-template-columns:minmax(170px, 1.6fr) 62px minmax(90px, 1.4fr) 118px 74px minmax(120px, 1.3fr) 70px; gap:12px; padding:0 12px 6px; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; }
+  .lhead span:nth-child(2) { text-align:right; } .lhead span:last-child { text-align:right; }
+  @media (max-width:760px) {
+    .lhead { display:none; }
+    .lr { grid-template-columns:1fr auto auto; grid-template-areas:"nm pc ac" "bar bar bar" "un sd sd" "who who who"; gap:4px 10px; padding:10px 12px; }
+    .lr .nm { grid-area:nm; } .lr .pc { grid-area:pc; } .lr .ac { grid-area:ac; } .lr .bar { grid-area:bar; margin:4px 0 2px; }
+    .lr .un { grid-area:un; } .lr .sd { grid-area:sd; justify-content:flex-end; } .lr .who { grid-area:who; }
+    .lr.idle { grid-template-areas:"nm pc ac" "un sd sd"; } .lr.idle .bar, .lr.idle .who { display:none; }
+  }
   .empty { text-align:center; color:var(--muted); padding:18px; display:flex; flex-direction:column; align-items:center; gap:6px; }
 </style>
 </head>
@@ -280,7 +310,7 @@
 
         <div class="card">
           <div class="card-title"><span class="sec-title"><span id="ic-loc"></span>Kesiapan per Lokasi</span><span class="muted" id="dash-loc-note"></span></div>
-          <div id="dash-locs" class="locs"></div>
+          <div class="lhead"><span>Lokasi</span><span>Siap</span><span>vs target 90%</span><span>Unit</span><span>Shift</span><span>Lapor terakhir</span><span></span></div><div id="dash-locs" class="lrows"></div>
         </div>
 
         <div class="card">
@@ -935,19 +965,22 @@
       kpi('chip-amber', 'clip', kLbl, kVal, kSub);
 
     // Kartu per lokasi (urut: bermasalah dulu)
-    var rank = { bad: 0, warn: 1, none: 2, good: 3 };
+    var rank = { bad: 0, warn: 1, good: 2, none: 3 };
     locStats.sort(function (a, b) { return rank[a.st.k] - rank[b.st.k] || a.pct - b.pct; });
-    $('dash-loc-note').textContent = 'Diurutkan: perlu perhatian di atas · status shift untuk ' + POSKO_DATES[ui.dashDate].short;
+    $('dash-loc-note').textContent = 'Perlu perhatian di atas · shift ' + POSKO_DATES[ui.dashDate].short;
     $('dash-locs').innerHTML = locStats.map(function (x) {
-      var shifts = SHIFTS.map(function (s) { var h = !!D.reports[key(x.l.id, ui.dashDate, s.id)]; return '<span class="shdot' + (h ? ' ok' : '') + '" title="' + s.name + (h ? ' sudah lapor' : ' belum lapor') + '">' + (h ? '✓' : '·') + ' S' + s.id + '</span>'; }).join('');
-      var meta = x.lt ? ic('user', 13) + ' ' + esc(x.lt.rep.karu || '-') + ' · ' + slotLabel(x.lt.slot) + ' · ' + esc(x.lt.rep.ts) : ic('clock', 13) + ' Belum ada laporan';
-      return '<div class="lc"><div class="lc-top"><div class="lc-name">' + ic('pin', 15) + esc(x.l.name) + '</div><span class="stchip ' + x.st.k + '">' + ic(x.st.i, 12) + x.st.t + '</span></div>' +
-        '<div style="display:flex; align-items:baseline; gap:8px;"><span class="lc-pct st-' + x.st.k + '">' + (x.lt && x.t ? x.pct.toFixed(1) + '%' : '–') + '</span>' +
-        '<span class="lc-units">' + (!x.t ? 'unit belum diisi' : (!x.lt ? x.t + ' unit terdaftar' : (x.t - x.b) + '/' + x.t + ' unit siap' + (x.b ? ' · <b class="st-bad">' + x.b + ' rusak</b>' : ''))) + '</span></div>' +
-        '<div class="meter" title="' + esc(x.l.name) + ': ' + (x.lt ? x.pct.toFixed(1) + '%' : 'belum lapor') + ' · target 90%"><i class="bg-' + x.st.k + '" style="width:' + (x.lt ? Math.min(100, x.pct) : 0).toFixed(1) + '%"></i><span class="tgt"></span></div>' +
-        '<div class="shdots">' + ic('cal', 13) + shifts + '</div>' +
-        '<div class="lc-meta">' + meta + '</div>' +
-        '<div class="lc-act"><button type="button" class="btn btn-success" data-act="export-loc" data-loc="' + x.l.id + '">' + ic('download', 14) + ' Excel</button><button type="button" class="btn" data-act="admin-open-loc" data-loc="' + x.l.id + '">' + ic('edit', 14) + ' Isi / Ubah</button></div></div>';
+      var idle = !x.lt;
+      var sd = SHIFTS.map(function (s) { var h = !!D.reports[key(x.l.id, ui.dashDate, s.id)]; return '<b class="' + (h ? 'ok' : '') + '" title="' + s.name + (h ? ' sudah lapor' : ' belum lapor') + '">' + s.id + '</b>'; }).join('');
+      var units = !x.t ? 'unit belum diisi' : (idle ? x.t + ' unit' : (x.t - x.b) + '/' + x.t + (x.b ? ' · <b class="st-bad">' + x.b + ' rusak</b>' : ''));
+      return '<div class="lr' + (idle ? ' idle' : '') + '">' +
+        '<div class="nm">' + esc(x.l.name) + '<div class="st st-' + x.st.k + '">' + ic(x.st.i, 11) + x.st.t + '</div></div>' +
+        '<div class="pc st-' + x.st.k + '">' + (idle || !x.t ? '–' : x.pct.toFixed(1) + '%') + '</div>' +
+        '<div class="bar" title="' + esc(x.l.name) + ': ' + (idle ? 'belum lapor' : x.pct.toFixed(1) + '%') + ' · target 90%"><i class="bg-' + x.st.k + '" style="width:' + (idle ? 0 : Math.min(100, x.pct)).toFixed(1) + '%"></i><span class="tgt"></span></div>' +
+        '<div class="un">' + units + '</div>' +
+        '<div class="sd">' + sd + '</div>' +
+        '<div class="who" title="' + (idle ? '' : esc(x.lt.rep.karu + ' · ' + slotLabel(x.lt.slot) + ' · ' + x.lt.rep.ts)) + '">' + (idle ? 'Belum ada laporan' : esc(x.lt.rep.karu || '-') + ' · ' + slotLabel(x.lt.slot)) + '</div>' +
+        '<div class="ac"><button type="button" class="ib xl" data-act="export-loc" data-loc="' + x.l.id + '" title="Download Excel HO ' + esc(x.l.name) + '" aria-label="Download Excel ' + esc(x.l.name) + '">' + ic('download', 15) + '</button>' +
+        '<button type="button" class="ib" data-act="admin-open-loc" data-loc="' + x.l.id + '" title="Isi / Ubah laporan ' + esc(x.l.name) + '" aria-label="Isi atau ubah ' + esc(x.l.name) + '">' + ic('edit', 15) + '</button></div></div>';
     }).join('');
 
     // Tabel breakdown: paling lama rusak di atas, tandai lewat estimasi
