@@ -263,7 +263,7 @@
             <button type="button" class="btn" data-act="gen-root">Buat Kode Ruang Acak</button>
             <button type="button" class="btn" data-act="copy-admin-link">Salin Link Panel Pusat</button>
           </div>
-          <p class="muted" style="margin-top:8px;">Data diperbarui otomatis tiap ±8 detik. Link lokasi &amp; link Panel Pusat sudah membawa pengaturan ini, jadi perangkat lain cukup membuka link-nya.</p>
+          <p class="muted" style="margin-top:8px;" id="cfg-note">Data diperbarui otomatis tiap ±8 detik. Link lokasi &amp; link Panel Pusat sudah membawa pengaturan ini, jadi perangkat lain cukup membuka link-nya.</p>
         </div>
 
         <div class="card">
@@ -303,7 +303,7 @@
   'use strict';
 
   /* Opsional: isi agar semua perangkat otomatis tersambung tanpa link khusus */
-  var EMBEDDED_CONFIG = { url: '', key: '', room: '' }; // JANGAN diisi bila repo GitHub publik
+  var EMBEDDED_CONFIG = { url: 'https://hlezplyndzszhkrsidzp.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhsZXpwbHluZHpzemhrcnNpZHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NDY2NzIsImV4cCI6MjExMjAyMjY3Mn0.1_B05shbtIVlhKZm_twLY9595Xpid1g198YKtzVr78c', room: 'nataru2026-ipctpk-teknik1987amar' }; // Tertanam: semua perangkat otomatis tersambung
 
   /* ==================== MASTER DATA ==================== */
   var LOCATIONS = [
@@ -850,6 +850,7 @@
     if (ae !== $('cfg-key')) $('cfg-key').value = c.key || '';
     if (ae !== $('cfg-root')) $('cfg-root').value = c.room || '';
     $('cfg-url').disabled = $('cfg-key').disabled = $('cfg-root').disabled = sync.embedded;
+    if (sync.embedded) $('cfg-note').textContent = 'Pengaturan database sudah tertanam di aplikasi: semua HP & laptop yang membuka alamat situs otomatis tersambung. Data diperbarui tiap ±8 detik.';
     setStatus(sync.status);
     $('rep-count').textContent = Object.keys(D.reports).length + ' laporan tersimpan';
   }
