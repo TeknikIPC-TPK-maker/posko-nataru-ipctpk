@@ -274,6 +274,12 @@
             <label class="btn">Pulihkan Backup<input id="backup-file" type="file" accept=".json" class="hidden" /></label>
           </div>
         </div>
+
+        <div class="card" style="border-color:#FCA5A5;">
+          <div class="card-title"><span>6. Selesai Sosialisasi — Hapus Data Latihan</span><span id="rep-count" class="badge b-no"></span></div>
+          <p class="muted" style="margin-bottom:10px;">Menghapus <b>semua laporan shift</b> (kondisi alat, keterangan, SPV, vendor) di seluruh 12 lokasi, termasuk di HP terminal. <b>Jumlah unit, PIN, dan kop laporan tetap.</b> Lakukan setelah sosialisasi selesai dan sebelum posko dimulai 18 Des. Download Backup dulu bila perlu.</p>
+          <button type="button" class="btn" style="background:var(--red); color:#fff; border-color:var(--red);" data-act="wipe-reports">Hapus Semua Laporan Latihan</button>
+        </div>
       </div>
     </div>
   </section>
@@ -502,7 +508,7 @@
   }
   function rowsFor(path, value) {
     var rows = [];
-    if ((path === 'baselines' || path === 'fleet') && value && typeof value === 'object') Object.keys(value).forEach(function (k) { rows.push({ path: path + '/' + k, data: value[k] }); });
+    if ((path === 'baselines' || path === 'fleet' || path === 'reports') && value && typeof value === 'object') Object.keys(value).forEach(function (k) { rows.push({ path: path + '/' + k, data: value[k] }); });
     else if (path === 'pins' && value && typeof value === 'object') {
       if (value.admin) rows.push({ path: 'pins/admin', data: value.admin });
       Object.keys(value.locs || {}).forEach(function (k) { rows.push({ path: 'pins/locs/' + k, data: value.locs[k] }); });
@@ -845,6 +851,7 @@
     if (ae !== $('cfg-root')) $('cfg-root').value = c.room || '';
     $('cfg-url').disabled = $('cfg-key').disabled = $('cfg-root').disabled = sync.embedded;
     setStatus(sync.status);
+    $('rep-count').textContent = Object.keys(D.reports).length + ' laporan tersimpan';
   }
 
   function onRemote() {
@@ -1262,6 +1269,17 @@
           } catch (x) { fail++; }
         }
         $('wa-res').innerHTML = ok ? '<b style="color:var(--green);">✔ ' + ok + ' laporan digabung.</b>' + (fail ? ' <span style="color:var(--red);">' + fail + ' kode rusak.</span>' : '') : '<span style="color:var(--red);">Tidak ada kode valid.</span>';
+        break;
+      case 'wipe-reports':
+        var keys = Object.keys(toObj(tree.reports)); var nRep = Object.keys(D.reports).length;
+        if (!nRep) { toast('Tidak ada laporan untuk dihapus'); return; }
+        var typed = prompt('Hapus ' + nRep + ' laporan di 12 lokasi? Tindakan ini tidak bisa dibatalkan.\nKetik HAPUS untuk melanjutkan:');
+        if (typed === null) return;
+        if (typed.trim().toUpperCase() !== 'HAPUS') { toast('Dibatalkan (ketik HAPUS untuk menghapus)', true); return; }
+        var wipe = {}; keys.forEach(function (k) { wipe[k] = null; });
+        commit('reports', wipe);
+        ui.draft = null; ui.draftKey = null; ui.dirty = false;
+        renderSettings(); toast('✔ ' + nRep + ' laporan latihan dihapus. HP terminal ikut bersih dalam ±10 detik.');
         break;
       case 'backup':
         var bl = new Blob([JSON.stringify({ app: 'IPCTPK-NATARU-SIMPLE', at: nowStamp(), data: tree })], { type: 'application/json' });
