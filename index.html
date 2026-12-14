@@ -785,6 +785,14 @@
   }
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   function fmtDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + ' ' + BLN[int(m[2]) - 1] + ' ' + m[1] : '-'; }
+  function slotIso(d) { var t = new Date(2026, 11, 18 + d); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
+  function minEst() { return slotIso(ui.d); }
+  function estBad(est) { return !!est && est < minEst(); }
+  function estLabel(est) {
+    if (!est) return '<span class="need">Est. ?</span>';
+    if (estBad(est)) return '<span class="need">Est. ' + fmtDate(est) + ' ✖ sebelum ' + fmtDate(minEst()) + '</span>';
+    return 'Est. ' + fmtDate(est);
+  }
   function fitNote(id) {
     if (int(ui.draft.broken[id]) > int(ui.draft.total[id])) ui.draft.broken[id] = int(ui.draft.total[id]);
     if (int(ui.draft.broken[id]) > 0) { if (!ui.draft.notes[id]) ui.draft.notes[id] = { ket: '', est: '' }; }
@@ -806,14 +814,14 @@
         '</div></div>';
       if (b) {
         var nt = ui.draft.notes[it.id] || { ket: '', est: '' }, a = ' data-id="' + it.id + '"';
-        var miss = !nt.ket.trim() || !nt.est, open = !!ui.open[it.id] || (ui.showErr && miss);
+        var bad = estBad(nt.est), miss = !nt.ket.trim() || !nt.est || bad, open = !!ui.open[it.id] || (ui.showErr && miss);
         html += '<button type="button" class="ket-line" data-act="tog-ket" data-id="' + it.id + '">' +
           (nt.ket.trim() ? '<span class="txt">📝 ' + esc(nt.ket) + '</span>' : '<span class="txt need">⚠ Keterangan belum diisi</span>') +
-          '<span class="tgl">' + (nt.est ? 'Est. ' + fmtDate(nt.est) : '<span class="need">Est. ?</span>') + '</span>' +
+          '<span class="tgl">' + estLabel(nt.est) + '</span>' +
           '<span class="tog">' + (open ? 'Tutup ▲' : (miss ? 'Isi ▼' : 'Ubah ▼')) + '</span></button>';
         if (open) html += '<div class="ket-edit">' +
           '<input class="inp n-fld' + (ui.showErr && !nt.ket.trim() ? ' invalid' : '') + '" data-f="ket"' + a + ' value="' + esc(nt.ket) + '" placeholder="Kerusakan & tindak lanjut, mis: hidrolik bocor, tunggu sparepart" aria-label="Keterangan kerusakan" />' +
-          '<input type="date" class="inp n-fld' + (ui.showErr && !nt.est ? ' invalid' : '') + '" data-f="est"' + a + ' value="' + esc(nt.est) + '" aria-label="Estimasi siap" /></div>';
+          '<input type="date" class="inp n-fld' + ((ui.showErr && !nt.est) || bad ? ' invalid' : '') + '" data-f="est"' + a + ' min="' + minEst() + '" value="' + esc(nt.est) + '" aria-label="Estimasi siap" title="Tidak boleh sebelum ' + fmtDate(minEst()) + '" /></div>';
       }
       html += '</div>';
     });
@@ -824,7 +832,8 @@
     var nt = ui.draft.notes[id], line = document.querySelector('#eq-' + id + ' .ket-line'); if (!nt || !line) return;
     line.querySelector('.txt').className = 'txt' + (nt.ket.trim() ? '' : ' need');
     line.querySelector('.txt').textContent = nt.ket.trim() ? '📝 ' + nt.ket : '⚠ Keterangan belum diisi';
-    line.querySelector('.tgl').innerHTML = nt.est ? 'Est. ' + fmtDate(nt.est) : '<span class="need">Est. ?</span>';
+    line.querySelector('.tgl').innerHTML = estLabel(nt.est);
+    var din = document.querySelector('#eq-' + id + ' input[data-f=est]'); if (din) din.classList.toggle('invalid', estBad(nt.est));
   }
   function renderSummary(tot, br) {
     if (tot == null) { tot = 0; br = 0; HO_ITEMS.forEach(function (it) { var t = int(ui.draft.total[it.id]); tot += t; br += Math.min(t, int(ui.draft.broken[it.id])); }); }
@@ -845,15 +854,21 @@
   function send() {
     if (!slotOpen(ui.d, ui.s)) { toast('Shift ini belum dimulai. Bisa dikirim mulai ' + fmtOpen(ui.d, ui.s), true); return; }
     ui.draft.karu = $('inp-karu').value.trim(); ui.draft.vendor = $('inp-vendor').value.trim();
-    var base = ui.draft.total, broken = {}, notes = {}, missing = 0, totAll = 0;
+    var base = ui.draft.total, broken = {}, notes = {}, missing = 0, badEst = 0, totAll = 0;
     HO_ITEMS.forEach(function (it) { totAll += int(base[it.id]); });
     Object.keys(ui.draft.broken).forEach(function (id) {
       var n = Math.min(int(base[id]), int(ui.draft.broken[id])); if (!n) return;
       var nt = ui.draft.notes[id] || { ket: '', est: '' };
-      if (!String(nt.ket).trim() || !nt.est) missing++;
+      if (!String(nt.ket).trim() || !nt.est) missing++; else if (estBad(nt.est)) badEst++;
       broken[id] = n; notes[id] = { ket: String(nt.ket).trim(), est: nt.est };
     });
     if (!totAll) { toast('Isi TOTAL unit minimal untuk satu alat', true); return; }
+    if (badEst && ui.draft.karu && ui.draft.vendor && !missing) {
+      ui.showErr = true; renderEquip();
+      toast('Ditolak: ' + badEst + ' estimasi siap lebih awal dari tanggal laporan (' + fmtDate(minEst()) + '). Perbarui tanggalnya.', true);
+      var be = document.querySelector('#term-form input[data-f=est].invalid'); if (be) { be.scrollIntoView({ behavior: 'smooth', block: 'center' }); be.focus({ preventScroll: true }); }
+      return;
+    }
     if (!ui.draft.karu || !ui.draft.vendor || missing) {
       ui.showErr = true; $('inp-karu').classList.toggle('invalid', !ui.draft.karu); $('inp-vendor').classList.toggle('invalid', !ui.draft.vendor); renderEquip();
       toast(!ui.draft.karu ? 'Isi nama SPV On Duty dulu' : !ui.draft.vendor ? 'Isi nama Vendor Maintenance dulu' : missing + ' alat rusak belum diisi keterangan / estimasi siap', true);
