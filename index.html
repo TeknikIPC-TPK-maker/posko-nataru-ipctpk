@@ -46,6 +46,9 @@
   .notice.info { background:#EFF6FF; border:1px solid #BFDBFE; color:#1E3A8A; }
   .notice.ok { background:var(--green-bg); border:1px solid #86EFAC; color:#14532D; }
   .notice.warn { background:var(--amber-bg); border:1px solid #FCD34D; color:#78350F; }
+  .notice.bad { background:var(--red-bg); border:1px solid #FCA5A5; color:#7F1D1D; }
+  .notice.bad .btn { margin-top:8px; background:var(--red); color:#fff; border-color:var(--red); }
+  .shift-btn .miss { color:var(--red); font-size:11px; display:block; font-weight:800; }
 
   .eq { border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:6px; background:#fff; }
   .eq.broken { border-color:#FCA5A5; box-shadow:inset 4px 0 0 var(--red); }
@@ -744,9 +747,9 @@
     show('admin-edit-note', ui.admin); show('btn-lock', !ui.admin); show('btn-back-admin', ui.admin);
     $('sel-date').innerHTML = POSKO_DATES.map(function (d) { var open = slotOpen(d.idx, 1); return '<option value="' + d.idx + '"' + (d.idx === ui.d ? ' selected' : '') + '>' + d.label + (open ? '' : ' 🔒') + '</option>'; }).join('');
     $('shift-row').innerHTML = SHIFTS.map(function (s) {
-      var done = !!D.reports[key(ui.loc, ui.d, s.id)], open = slotOpen(ui.d, s.id);
+      var done = !!D.reports[key(ui.loc, ui.d, s.id)], open = slotOpen(ui.d, s.id), missed = !done && open && !training() && slotOf(ui.d, s.id) < nowSlotIdx();
       return '<button type="button" class="shift-btn' + (s.id === ui.s ? ' active' : '') + (open ? '' : ' locked') + '" data-act="pick-shift" data-s="' + s.id + '">' + s.name + '<small>' + s.time + '</small>' +
-        (done ? '<span class="ok">✔ terkirim</span>' : (open ? '' : '<span class="lk">🔒 belum mulai</span>')) + '</button>';
+        (done ? '<span class="ok">✔ terkirim</span>' : (missed ? '<span class="miss">⚠ belum lapor</span>' : (open ? '' : '<span class="lk">🔒 belum mulai</span>'))) + '</button>';
     }).join('');
     if (reload || ui.draftKey !== key(ui.loc, ui.d, ui.s)) loadDraft();
     renderNotice(); renderEquip();
@@ -774,6 +777,9 @@
   }
   function renderNotice() {
     var rep = D.reports[ui.draftKey], html = '';
+    var mb = missingBefore(ui.loc, slotOf(ui.d, ui.s));
+    if (mb.length) html += '<div class="notice bad">⚠ <b>Shift sebelumnya belum dilaporkan:</b> ' + mb.slice(0, 4).map(slotName).join(', ') + (mb.length > 4 ? ' dan ' + (mb.length - 4) + ' lainnya' : '') +
+      '. Laporan harus berurutan, jadi laporkan <b>' + slotName(mb[0]) + '</b> terlebih dahulu.<br><button type="button" class="btn btn-sm" data-act="goto-slot" data-i="' + mb[0] + '">Buka ' + slotName(mb[0]) + '</button></div>';
     if (training()) html += '<div class="notice warn"><b>MODE SOSIALISASI</b> — semua tanggal (shift &amp; estimasi siap) terbuka untuk latihan. Data latihan akan dihapus Pusat sebelum posko dimulai.</div>';
     if (!slotOpen(ui.d, ui.s)) { $('term-notice').innerHTML = html + '<div class="notice warn">🔒 <b>' + POSKO_DATES[ui.d].short + ' Shift ' + ui.s + '</b> belum dimulai. Laporan baru bisa dikirim mulai <b>' + fmtOpen(ui.d, ui.s) + '</b>.</div>'; return; }
     if (rep && !ui.dirty) html += '<div class="notice ok">✔ Laporan shift ini sudah terkirim (' + esc(rep.ts) + ', ' + esc(rep.karu) + '). Bila ada perubahan, ubah lalu tekan KIRIM lagi.</div>';
@@ -785,6 +791,21 @@
   }
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   function fmtDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + ' ' + BLN[int(m[2]) - 1] + ' ' + m[1] : '-'; }
+  // Laporan wajib berurutan per lokasi (tidak berlaku saat Mode Sosialisasi)
+  function missingBefore(loc, idx) {
+    var out = []; if (training()) return out;
+    for (var i = 0; i < idx; i++) {
+      if (!slotOpen(SLOTS[i].d, SLOTS[i].s)) break;
+      if (!D.reports[key(loc, SLOTS[i].d, SLOTS[i].s)]) out.push(i);
+    }
+    return out;
+  }
+  function slotName(i) { return POSKO_DATES[SLOTS[i].d].short + ' Shift ' + SLOTS[i].s; }
+  function pickDefaultSlot(loc) {
+    var cs = currentSlot(); ui.d = cs.d; ui.s = cs.s;
+    var m = missingBefore(loc, slotOf(cs.d, cs.s));
+    if (m.length) { ui.d = SLOTS[m[0]].d; ui.s = SLOTS[m[0]].s; }
+  }
   function slotIso(d) { var t = new Date(2026, 11, 18 + d); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
   function minEst() { return slotIso(ui.d); }
   function estBad(est) { return !training() && !!est && est < minEst(); }
@@ -843,9 +864,9 @@
     var on = ui.view === 'term' && unlocked(ui.loc) && !!ui.draft;
     show('sendbar', on); if (!on) return;
     var rep = D.reports[ui.draftKey];
-    var open = slotOpen(ui.d, ui.s);
-    $('btn-send').disabled = !open;
-    $('btn-send').textContent = open ? (rep && !ui.dirty ? 'KIRIM ULANG ' : 'KIRIM LAPORAN ') + 'SHIFT ' + ui.s : '🔒 SHIFT ' + ui.s + ' BELUM MULAI';
+    var open = slotOpen(ui.d, ui.s), mb = missingBefore(ui.loc, slotOf(ui.d, ui.s));
+    $('btn-send').disabled = !open || mb.length > 0;
+    $('btn-send').textContent = !open ? '🔒 SHIFT ' + ui.s + ' BELUM MULAI' : (mb.length ? '⚠ LAPORKAN ' + slotName(mb[0]).toUpperCase() + ' DULU' : (rep && !ui.dirty ? 'KIRIM ULANG ' : 'KIRIM LAPORAN ') + 'SHIFT ' + ui.s);
     $('send-info').innerHTML = sync.cfg ? '' : 'Belum tersambung: laporan disimpan di HP ini, lalu kirim via WhatsApp.';
   }
   function setDirty() { if (!ui.dirty) { ui.dirty = true; renderNotice(); renderSendbar(); } }
@@ -853,6 +874,8 @@
 
   function send() {
     if (!slotOpen(ui.d, ui.s)) { toast('Shift ini belum dimulai. Bisa dikirim mulai ' + fmtOpen(ui.d, ui.s), true); return; }
+    var mbs = missingBefore(ui.loc, slotOf(ui.d, ui.s));
+    if (mbs.length) { toast('Ditolak: ' + slotName(mbs[0]) + ' belum dilaporkan. Laporkan shift sebelumnya terlebih dahulu.', true); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     ui.draft.karu = $('inp-karu').value.trim(); ui.draft.vendor = $('inp-vendor').value.trim();
     var base = ui.draft.total, broken = {}, notes = {}, missing = 0, badEst = 0, totAll = 0;
     HO_ITEMS.forEach(function (it) { totAll += int(base[it.id]); });
@@ -1006,7 +1029,7 @@
     locStats.sort(function (a, b) { return rank[a.st.k] - rank[b.st.k] || a.pct - b.pct; });
     $('dash-loc-note').textContent = 'Perlu perhatian di atas · shift ' + POSKO_DATES[ui.dashDate].short;
     $('dash-locs').innerHTML = locStats.map(function (x) {
-      var idle = !x.lt;
+      var idle = !x.lt, ns = nowSlotIdx(), missed = ns >= 0 ? missingBefore(x.l.id, ns).length : 0;
       var sd = SHIFTS.map(function (s) { var h = !!D.reports[key(x.l.id, ui.dashDate, s.id)]; return '<b class="' + (h ? 'ok' : '') + '" title="' + s.name + (h ? ' sudah lapor' : ' belum lapor') + '">' + s.id + '</b>'; }).join('');
       var units = !x.t ? 'unit belum diisi' : (idle ? x.t + ' unit' : (x.t - x.b) + '/' + x.t + (x.b ? ' · <b class="st-bad">' + x.b + ' rusak</b>' : ''));
       return '<div class="lr' + (idle ? ' idle' : '') + '">' +
@@ -1015,7 +1038,7 @@
         '<div class="bar" title="' + esc(x.l.name) + ': ' + (idle ? 'belum lapor' : x.pct.toFixed(1) + '%') + ' · target 90%"><i class="bg-' + x.st.k + '" style="width:' + (idle ? 0 : Math.min(100, x.pct)).toFixed(1) + '%"></i><span class="tgt"></span></div>' +
         '<div class="un">' + units + '</div>' +
         '<div class="sd">' + sd + '</div>' +
-        '<div class="who" title="' + (idle ? '' : esc(x.lt.rep.karu + ' · ' + slotLabel(x.lt.slot) + ' · ' + x.lt.rep.ts)) + '">' + (idle ? 'Belum ada laporan' : esc(x.lt.rep.karu || '-') + ' · ' + slotLabel(x.lt.slot)) + '</div>' +
+        '<div class="who" title="' + (idle ? '' : esc(x.lt.rep.karu + ' · ' + slotLabel(x.lt.slot) + ' · ' + x.lt.rep.ts)) + '">' + (missed ? '<b class="st-bad">⚠ ' + missed + ' shift terlewat</b> · ' : '') + (idle ? 'Belum ada laporan' : esc(x.lt.rep.karu || '-') + ' · ' + slotLabel(x.lt.slot)) + '</div>' +
         '<div class="ac"><button type="button" class="ib xl" data-act="export-loc" data-loc="' + x.l.id + '" title="Download Excel HO ' + esc(x.l.name) + '" aria-label="Download Excel ' + esc(x.l.name) + '">' + ic('download', 15) + '</button>' +
         '<button type="button" class="ib" data-act="admin-open-loc" data-loc="' + x.l.id + '" title="Isi / Ubah laporan ' + esc(x.l.name) + '" aria-label="Isi atau ubah ' + esc(x.l.name) + '">' + ic('edit', 15) + '</button></div></div>';
     }).join('');
@@ -1399,9 +1422,9 @@
     var el = e.target.closest('[data-act]'); if (!el) return;
     var act = el.getAttribute('data-act'), loc = el.getAttribute('data-loc');
     switch (act) {
-      case 'open-loc': ui.loc = loc; ui.draftKey = null; var cs = currentSlot(); ui.d = cs.d; ui.s = cs.s; go('term'); break;
+      case 'open-loc': ui.loc = loc; ui.draftKey = null; pickDefaultSlot(loc); go('term'); break;
       case 'unlock-area':
-        if (pinHash(ui.loc, $('pin-area').value) === D.pins.locs[ui.loc]) { device.unlocked[ui.loc] = D.pins.locs[ui.loc]; lsSet(LS + '_DEVICE', device); $('pin-area').value = ''; renderTerm(true); renderSendbar(); }
+        if (pinHash(ui.loc, $('pin-area').value) === D.pins.locs[ui.loc]) { device.unlocked[ui.loc] = D.pins.locs[ui.loc]; lsSet(LS + '_DEVICE', device); $('pin-area').value = ''; pickDefaultSlot(ui.loc); renderTerm(true); renderSendbar(); }
         else { toast('PIN salah', true); $('pin-area').select(); }
         break;
       case 'lock-area':
@@ -1425,6 +1448,10 @@
         var ys = window.scrollY; renderEquip(); window.scrollTo(0, ys);
         if (ui.open[tid]) { var fi = document.querySelector('#eq-' + tid + ' .n-fld'); if (fi) fi.focus({ preventScroll: true }); }
         break;
+      case 'goto-slot':
+        if (!confirmLeave()) return;
+        var gi = int(el.getAttribute('data-i')); ui.d = SLOTS[gi].d; ui.s = SLOTS[gi].s; ui.dirty = false;
+        renderTerm(true); renderSendbar(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'send': send(); break;
       case 'share-wa':
         var rep = D.reports[ui.draftKey];
@@ -1554,7 +1581,7 @@
   var cs0 = currentSlot(); ui.d = cs0.d; ui.s = cs0.s; ui.dashDate = cs0.d;
   connect();
   var qLoc = new URLSearchParams(location.search).get('loc');
-  if (qLoc && isLoc(qLoc)) { ui.loc = qLoc; ui.fromLink = true; go('term'); } else go('home');
+  if (qLoc && isLoc(qLoc)) { ui.loc = qLoc; ui.fromLink = true; pickDefaultSlot(qLoc); go('term'); } else go('home');
 })();
 </script>
 </body>
