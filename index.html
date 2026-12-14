@@ -774,7 +774,7 @@
   }
   function renderNotice() {
     var rep = D.reports[ui.draftKey], html = '';
-    if (training()) html += '<div class="notice warn"><b>MODE SOSIALISASI</b> — semua tanggal terbuka untuk latihan. Data latihan akan dihapus Pusat sebelum posko dimulai.</div>';
+    if (training()) html += '<div class="notice warn"><b>MODE SOSIALISASI</b> — semua tanggal (shift &amp; estimasi siap) terbuka untuk latihan. Data latihan akan dihapus Pusat sebelum posko dimulai.</div>';
     if (!slotOpen(ui.d, ui.s)) { $('term-notice').innerHTML = html + '<div class="notice warn">🔒 <b>' + POSKO_DATES[ui.d].short + ' Shift ' + ui.s + '</b> belum dimulai. Laporan baru bisa dikirim mulai <b>' + fmtOpen(ui.d, ui.s) + '</b>.</div>'; return; }
     if (rep && !ui.dirty) html += '<div class="notice ok">✔ Laporan shift ini sudah terkirim (' + esc(rep.ts) + ', ' + esc(rep.karu) + '). Bila ada perubahan, ubah lalu tekan KIRIM lagi.</div>';
     else if (!rep && ui.prefillFrom) {
@@ -787,7 +787,7 @@
   function fmtDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + ' ' + BLN[int(m[2]) - 1] + ' ' + m[1] : '-'; }
   function slotIso(d) { var t = new Date(2026, 11, 18 + d); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
   function minEst() { return slotIso(ui.d); }
-  function estBad(est) { return !!est && est < minEst(); }
+  function estBad(est) { return !training() && !!est && est < minEst(); }
   function estLabel(est) {
     if (!est) return '<span class="need">Est. ?</span>';
     if (estBad(est)) return '<span class="need">Est. ' + fmtDate(est) + ' ✖ sebelum ' + fmtDate(minEst()) + '</span>';
@@ -821,7 +821,7 @@
           '<span class="tog">' + (open ? 'Tutup ▲' : (miss ? 'Isi ▼' : 'Ubah ▼')) + '</span></button>';
         if (open) html += '<div class="ket-edit">' +
           '<input class="inp n-fld' + (ui.showErr && !nt.ket.trim() ? ' invalid' : '') + '" data-f="ket"' + a + ' value="' + esc(nt.ket) + '" placeholder="Kerusakan & tindak lanjut, mis: hidrolik bocor, tunggu sparepart" aria-label="Keterangan kerusakan" />' +
-          '<input type="date" class="inp n-fld' + ((ui.showErr && !nt.est) || bad ? ' invalid' : '') + '" data-f="est"' + a + ' min="' + minEst() + '" value="' + esc(nt.est) + '" aria-label="Estimasi siap" title="Tidak boleh sebelum ' + fmtDate(minEst()) + '" /></div>';
+          '<input type="date" class="inp n-fld' + ((ui.showErr && !nt.est) || bad ? ' invalid' : '') + '" data-f="est"' + a + (training() ? '' : ' min="' + minEst() + '"') + ' value="' + esc(nt.est) + '" aria-label="Estimasi siap"' + (training() ? '' : ' title="Tidak boleh sebelum ' + fmtDate(minEst()) + '"') + ' /></div>';
       }
       html += '</div>';
     });
