@@ -923,11 +923,37 @@
     var p = k.split('|'), loc = p[0], d = POSKO_DATES.find(function (x) { return x.key === p[1]; }), s = SHIFTS[int(p[2]) - 1];
     var base = D.baselines[loc], tot = 0, br = 0, L = [];
     HO_ITEMS.forEach(function (it) { tot += int(base[it.id]); br += Math.min(int(base[it.id]), int(rep.broken[it.id])); });
-    L.push('*LAPORAN KESIAPAN ALAT — POSKO NATARU*', 'Lokasi: ' + locName(loc), d.label + ' | ' + s.name + ' (' + s.time + ')', 'SPV On Duty: ' + rep.karu, 'Vendor: ' + (rep.vendor || '-'),
-      'Kesiapan: ' + (tot ? ((tot - br) / tot * 100).toFixed(1) : '0') + '% (' + (tot - br) + '/' + tot + ' siap, ' + br + ' rusak)');
-    if (br) { L.push('', '*Alat breakdown:*'); var no = 1; HO_ITEMS.forEach(function (it) { var n = Math.min(int(base[it.id]), int(rep.broken[it.id])); if (!n) return; L.push(no++ + '. ' + it.name + ' — ' + n + ' unit');
-      unitsOf(rep, it.id, n).forEach(function (nt, i) { L.push('   ' + (n > 1 ? 'Unit ' + (i + 1) + ': ' : '') + (nt.ket || '-') + ' (est. siap ' + fmtDate(nt.est) + ')'); }); }); }
-    L.push('', 'Kode untuk Pusat (jangan diubah):', 'NATARU1:' + b64e(JSON.stringify({ k: k, r: rep })));
+    var pct = tot ? (tot - br) / tot * 100 : 0, pctTxt = pct.toFixed(1).replace('.', ',') + '%';
+    var day = new Date(2026, 11, 18 + d.idx), tag = d.label.split('(')[1] ? '(' + d.label.split('(')[1] : '';
+    L.push('*LAPORAN KESIAPAN ALAT*', '*POSKO NATARU 2026/2027 — IPC TPK*', '');
+    L.push('📍 *' + locName(loc) + '*');
+    L.push('🗓️ ' + HARI[day.getDay()] + ', ' + d.short + ' ' + tag);
+    L.push('⏰ ' + s.name + ' (' + s.time.replace(/\s/g, '') + ')');
+    L.push('👷 SPV On Duty: ' + (rep.karu || '-'));
+    L.push('🛠️ Vendor: ' + (rep.vendor || '-'));
+    L.push('');
+    L.push('📊 *Kesiapan: ' + pctTxt + '* ' + (pct >= 90 ? '✅ Memenuhi target (≥ 90%)' : '⚠️ Di bawah target 90%'));
+    L.push('Siap ' + (tot - br) + ' dari ' + tot + ' unit · Rusak ' + br + ' unit');
+    L.push('');
+    if (br) {
+      L.push('🔧 *ALAT BREAKDOWN (' + br + ' unit)*');
+      var no = 1;
+      HO_ITEMS.forEach(function (it) {
+        var n = Math.min(int(base[it.id]), int(rep.broken[it.id])); if (!n) return;
+        L.push(no++ + '. *' + it.name + '* — ' + n + ' unit');
+        unitsOf(rep, it.id, n).forEach(function (nt, i) {
+          L.push('   • ' + (n > 1 ? 'Unit ' + (i + 1) + ': ' : '') + (nt.ket || '-'));
+          L.push('     _Est. siap: ' + fmtDate(nt.est) + '_');
+        });
+      });
+      L.push('');
+      L.push('✅ Alat lainnya dalam kondisi SIAP OPERASI.');
+    } else {
+      L.push('✅ *Semua alat SIAP OPERASI* — tidak ada breakdown.');
+    }
+    L.push('');
+    L.push('_Dikirim ' + (rep.ts || nowStamp()) + ' via Aplikasi Posko Nataru IPC TPK_');
+    if (!sync.cfg) L.push('', 'Kode sinkron untuk Pusat (HP belum tersambung, jangan diubah):', 'NATARU1:' + b64e(JSON.stringify({ k: k, r: rep })));
     return L.join('\n');
   }
 
@@ -1473,7 +1499,7 @@
         var rep = D.reports[ui.draftKey];
         if (!rep || ui.dirty) { toast('Tekan KIRIM LAPORAN dulu', true); return; }
         var txt = waText(ui.draftKey, rep);
-        modal('Kirim ke WhatsApp Pusat', '<textarea class="code" id="wa-txt" readonly>' + esc(txt) + '</textarea><div class="row">' +
+        modal('Kirim ke WhatsApp Pusat', '<p class="muted">Pratinjau pesan. Tekan <b>Buka WhatsApp</b> untuk memilih grup/kontak, atau <b>Salin Teks</b> lalu tempel di WA.</p><textarea class="code" id="wa-txt" readonly style="font-family:inherit; font-size:13.5px; height:320px; line-height:1.5;">' + esc(txt) + '</textarea><div class="row">' +
           '<a class="btn btn-success" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Buka WhatsApp</a>' +
           '<button type="button" class="btn" data-act="copy-wa">Salin Teks</button></div>');
         break;
