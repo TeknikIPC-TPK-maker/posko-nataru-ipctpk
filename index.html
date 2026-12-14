@@ -77,6 +77,7 @@
   .ket-line .need { color:var(--red); font-weight:700; }
   .ket-line .tgl { white-space:nowrap; font-weight:600; }
   .ket-line .tog { color:var(--blue); font-weight:700; white-space:nowrap; }
+  .ket-line .uno { color:var(--red); font-size:11.5px; white-space:nowrap; background:var(--red-bg); padding:1px 7px; border-radius:99px; }
   .ket-edit { margin-top:6px; display:grid; grid-template-columns:1fr 160px; gap:6px; }
   .ket-edit .inp { padding:8px 10px; font-size:14px; }
   @media (max-width:640px) { .ket-edit { grid-template-columns:1fr; } }
@@ -341,7 +342,7 @@
         <div class="card">
           <div class="card-title"><span class="sec-title"><span id="ic-bd"></span>Alat Breakdown &amp; Keterangan</span><span id="dash-bd-count" class="badge b-bad"></span></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>No</th><th>Lokasi</th><th>Jenis Alat</th><th>Rusak</th><th>Keterangan Kerusakan</th><th>Estimasi Siap</th><th>Rusak Sejak</th><th>Laporan</th></tr></thead>
+            <thead><tr><th>No</th><th>Lokasi</th><th>Jenis Alat</th><th>Unit</th><th>Keterangan Kerusakan</th><th>Estimasi Siap</th><th>Rusak Sejak</th><th>Laporan</th></tr></thead>
             <tbody id="dash-bd"></tbody></table></div>
         </div>
 
@@ -566,7 +567,10 @@
     if (!r || typeof r !== 'object') return null;
     var broken = {}, notes = {};
     var b = toObj(r.broken); Object.keys(b).forEach(function (k) { if (int(b[k]) > 0) broken[k] = int(b[k]); });
-    var nt = toObj(r.notes); Object.keys(nt).forEach(function (k) { var x = nt[k] || {}; notes[k] = { ket: String(x.ket || ''), est: String(x.est || '') }; });
+    var nt = toObj(r.notes); Object.keys(nt).forEach(function (k) {
+      var x = nt[k] || {}, arr = (x.ket !== undefined || x.est !== undefined) ? [x] : toArr(x);
+      notes[k] = arr.map(function (u) { return { ket: String((u && u.ket) || ''), est: String((u && u.est) || '') }; });
+    });
     return { broken: broken, notes: notes, karu: r.karu || '', vendor: r.vendor || '', ts: r.ts || '', tsMs: +r.tsMs || 0, by: r.by || '' };
   }
 
@@ -814,10 +818,15 @@
     if (estBad(est)) return '<span class="need">Est. ' + fmtDate(est) + ' ✖ sebelum ' + fmtDate(minEst()) + '</span>';
     return 'Est. ' + fmtDate(est);
   }
+  function unitsOf(rep, id, n) { var a = (rep && rep.notes && rep.notes[id]) || []; var out = []; for (var i = 0; i < n; i++) out.push(a[i] || a[a.length - 1] || { ket: '', est: '' }); return out; }
   function fitNote(id) {
     if (int(ui.draft.broken[id]) > int(ui.draft.total[id])) ui.draft.broken[id] = int(ui.draft.total[id]);
-    if (int(ui.draft.broken[id]) > 0) { if (!ui.draft.notes[id]) ui.draft.notes[id] = { ket: '', est: '' }; }
-    else { delete ui.draft.broken[id]; delete ui.draft.notes[id]; }
+    var n = int(ui.draft.broken[id]);
+    if (n > 0) {
+      var arr = Array.isArray(ui.draft.notes[id]) ? ui.draft.notes[id] : [];
+      while (arr.length < n) arr.push({ ket: '', est: '' });
+      ui.draft.notes[id] = arr.slice(0, n);
+    } else { delete ui.draft.broken[id]; delete ui.draft.notes[id]; }
   }
   function renderEquip() {
     var html = '', cat = '', tot = 0, br = 0;
@@ -834,27 +843,30 @@
           '<button type="button" data-act="step" data-id="' + it.id + '" data-d="1"' + (b >= t ? ' disabled' : '') + '>+</button></div></div>' +
         '</div></div>';
       if (b) {
-        var nt = ui.draft.notes[it.id] || { ket: '', est: '' }, a = ' data-id="' + it.id + '"';
-        var bad = estBad(nt.est), miss = !nt.ket.trim() || !nt.est || bad, open = !!ui.open[it.id] || (ui.showErr && miss);
-        html += '<button type="button" class="ket-line" data-act="tog-ket" data-id="' + it.id + '">' +
-          (nt.ket.trim() ? '<span class="txt">📝 ' + esc(nt.ket) + '</span>' : '<span class="txt need">⚠ Keterangan belum diisi</span>') +
-          '<span class="tgl">' + estLabel(nt.est) + '</span>' +
-          '<span class="tog">' + (open ? 'Tutup ▲' : (miss ? 'Isi ▼' : 'Ubah ▼')) + '</span></button>';
-        if (open) html += '<div class="ket-edit">' +
-          '<input class="inp n-fld' + (ui.showErr && !nt.ket.trim() ? ' invalid' : '') + '" data-f="ket"' + a + ' value="' + esc(nt.ket) + '" placeholder="Kerusakan & tindak lanjut, mis: hidrolik bocor, tunggu sparepart" aria-label="Keterangan kerusakan" />' +
-          '<input type="date" class="inp n-fld' + ((ui.showErr && !nt.est) || bad ? ' invalid' : '') + '" data-f="est"' + a + (training() ? '' : ' min="' + minEst() + '"') + ' value="' + esc(nt.est) + '" aria-label="Estimasi siap"' + (training() ? '' : ' title="Tidak boleh sebelum ' + fmtDate(minEst()) + '"') + ' /></div>';
+        fitNote(it.id);
+        ui.draft.notes[it.id].forEach(function (nt, i) {
+          var a = ' data-id="' + it.id + '" data-i="' + i + '"', ok = it.id + '_' + i, lbl = b > 1 ? '<b class="uno">Unit ' + (i + 1) + '</b>' : '';
+          var bad = estBad(nt.est), miss = !nt.ket.trim() || !nt.est || bad, open = !!ui.open[ok] || (ui.showErr && miss);
+          html += '<button type="button" class="ket-line" data-act="tog-ket"' + a + '>' + lbl +
+            (nt.ket.trim() ? '<span class="txt">📝 ' + esc(nt.ket) + '</span>' : '<span class="txt need">⚠ Keterangan belum diisi</span>') +
+            '<span class="tgl">' + estLabel(nt.est) + '</span>' +
+            '<span class="tog">' + (open ? 'Tutup ▲' : (miss ? 'Isi ▼' : 'Ubah ▼')) + '</span></button>';
+          if (open) html += '<div class="ket-edit">' +
+            '<input class="inp n-fld' + (ui.showErr && !nt.ket.trim() ? ' invalid' : '') + '" data-f="ket"' + a + ' value="' + esc(nt.ket) + '" placeholder="' + (b > 1 ? 'Unit ' + (i + 1) + ': ' : '') + 'kerusakan & tindak lanjut, mis: hidrolik bocor, tunggu sparepart" aria-label="Keterangan kerusakan unit ' + (i + 1) + '" />' +
+            '<input type="date" class="inp n-fld' + ((ui.showErr && !nt.est) || bad ? ' invalid' : '') + '" data-f="est"' + a + (training() ? '' : ' min="' + minEst() + '"') + ' value="' + esc(nt.est) + '" aria-label="Estimasi siap unit ' + (i + 1) + '"' + (training() ? '' : ' title="Tidak boleh sebelum ' + fmtDate(minEst()) + '"') + ' /></div>';
+        });
       }
       html += '</div>';
     });
     $('eq-list').innerHTML = html;
     renderSummary(tot, br);
   }
-  function updKetLine(id) {
-    var nt = ui.draft.notes[id], line = document.querySelector('#eq-' + id + ' .ket-line'); if (!nt || !line) return;
+  function updKetLine(id, i) {
+    var nt = (ui.draft.notes[id] || [])[i], line = document.querySelector('#eq-' + id + ' .ket-line[data-i="' + i + '"]'); if (!nt || !line) return;
     line.querySelector('.txt').className = 'txt' + (nt.ket.trim() ? '' : ' need');
     line.querySelector('.txt').textContent = nt.ket.trim() ? '📝 ' + nt.ket : '⚠ Keterangan belum diisi';
     line.querySelector('.tgl').innerHTML = estLabel(nt.est);
-    var din = document.querySelector('#eq-' + id + ' input[data-f=est]'); if (din) din.classList.toggle('invalid', estBad(nt.est));
+    var din = document.querySelector('#eq-' + id + ' input[data-f=est][data-i="' + i + '"]'); if (din) din.classList.toggle('invalid', estBad(nt.est));
   }
   function renderSummary(tot, br) {
     if (tot == null) { tot = 0; br = 0; HO_ITEMS.forEach(function (it) { var t = int(ui.draft.total[it.id]); tot += t; br += Math.min(t, int(ui.draft.broken[it.id])); }); }
@@ -881,9 +893,9 @@
     HO_ITEMS.forEach(function (it) { totAll += int(base[it.id]); });
     Object.keys(ui.draft.broken).forEach(function (id) {
       var n = Math.min(int(base[id]), int(ui.draft.broken[id])); if (!n) return;
-      var nt = ui.draft.notes[id] || { ket: '', est: '' };
-      if (!String(nt.ket).trim() || !nt.est) missing++; else if (estBad(nt.est)) badEst++;
-      broken[id] = n; notes[id] = { ket: String(nt.ket).trim(), est: nt.est };
+      var arr = unitsOf(ui.draft, id, n);
+      arr.forEach(function (nt) { if (!String(nt.ket).trim() || !nt.est) missing++; else if (estBad(nt.est)) badEst++; });
+      broken[id] = n; notes[id] = arr.map(function (nt) { return { ket: String(nt.ket).trim(), est: nt.est }; });
     });
     if (!totAll) { toast('Isi TOTAL unit minimal untuk satu alat', true); return; }
     if (badEst && ui.draft.karu && ui.draft.vendor && !missing) {
@@ -894,7 +906,7 @@
     }
     if (!ui.draft.karu || !ui.draft.vendor || missing) {
       ui.showErr = true; $('inp-karu').classList.toggle('invalid', !ui.draft.karu); $('inp-vendor').classList.toggle('invalid', !ui.draft.vendor); renderEquip();
-      toast(!ui.draft.karu ? 'Isi nama SPV On Duty dulu' : !ui.draft.vendor ? 'Isi nama Vendor Maintenance dulu' : missing + ' alat rusak belum diisi keterangan / estimasi siap', true);
+      toast(!ui.draft.karu ? 'Isi nama SPV On Duty dulu' : !ui.draft.vendor ? 'Isi nama Vendor Maintenance dulu' : missing + ' unit rusak belum diisi keterangan / estimasi siap', true);
       var bad = document.querySelector('#term-form .invalid'); if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); bad.focus({ preventScroll: true }); }
       return;
     }
@@ -913,8 +925,8 @@
     HO_ITEMS.forEach(function (it) { tot += int(base[it.id]); br += Math.min(int(base[it.id]), int(rep.broken[it.id])); });
     L.push('*LAPORAN KESIAPAN ALAT — POSKO NATARU*', 'Lokasi: ' + locName(loc), d.label + ' | ' + s.name + ' (' + s.time + ')', 'SPV On Duty: ' + rep.karu, 'Vendor: ' + (rep.vendor || '-'),
       'Kesiapan: ' + (tot ? ((tot - br) / tot * 100).toFixed(1) : '0') + '% (' + (tot - br) + '/' + tot + ' siap, ' + br + ' rusak)');
-    if (br) { L.push('', '*Alat breakdown:*'); var no = 1; HO_ITEMS.forEach(function (it) { var n = Math.min(int(base[it.id]), int(rep.broken[it.id])); if (!n) return; var nt = rep.notes[it.id] || {};
-      L.push(no++ + '. ' + it.name + ' — ' + n + ' unit', '   Kerusakan: ' + (nt.ket || '-'), '   Estimasi siap: ' + fmtDate(nt.est)); }); }
+    if (br) { L.push('', '*Alat breakdown:*'); var no = 1; HO_ITEMS.forEach(function (it) { var n = Math.min(int(base[it.id]), int(rep.broken[it.id])); if (!n) return; L.push(no++ + '. ' + it.name + ' — ' + n + ' unit');
+      unitsOf(rep, it.id, n).forEach(function (nt, i) { L.push('   ' + (n > 1 ? 'Unit ' + (i + 1) + ': ' : '') + (nt.ket || '-') + ' (est. siap ' + fmtDate(nt.est) + ')'); }); }); }
     L.push('', 'Kode untuk Pusat (jangan diubah):', 'NATARU1:' + b64e(JSON.stringify({ k: k, r: rep })));
     return L.join('\n');
   }
@@ -948,7 +960,7 @@
       var lt = latest(l.id); if (!lt) return;
       HO_ITEMS.forEach(function (it) {
         var n = brokenOf(lt.rep, l.id, it.id);
-        if (n) rows.push({ loc: l, item: it, n: n, nt: lt.rep.notes[it.id] || { ket: '', est: '' }, lt: lt, since: sinceOf(l.id, it.id, lt.slot) });
+        if (n) { var since = sinceOf(l.id, it.id, lt.slot); unitsOf(lt.rep, it.id, n).forEach(function (nt, i) { rows.push({ loc: l, item: it, n: n, i: i, nt: nt, lt: lt, since: since }); }); }
       });
     });
     return rows;
@@ -1045,12 +1057,12 @@
 
     // Tabel breakdown: paling lama rusak di atas, tandai lewat estimasi
     var bd = currentBreakdowns(locs).sort(function (a, b) { return a.since - b.since; });
-    var nUnit = 0; bd.forEach(function (r) { nUnit += r.n; });
+    var nUnit = bd.length;
     $('dash-bd-count').textContent = nUnit + ' unit rusak';
     var today = todayIso();
     $('dash-bd').innerHTML = bd.length ? bd.map(function (r, i) {
       var late = r.nt.est && r.nt.est < today, days = daysSince(r.since);
-      return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.loc.name) + '</b></td><td>' + esc(r.item.name) + '</td><td style="text-align:center;"><b class="st-bad">' + r.n + '</b></td><td>' + esc(r.nt.ket || '-') + '</td>' +
+      return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.loc.name) + '</b></td><td>' + esc(r.item.name) + '</td><td style="text-align:center; white-space:nowrap;"><b class="st-bad">' + (r.n > 1 ? (r.i + 1) + '/' + r.n : '1') + '</b></td><td>' + esc(r.nt.ket || '-') + '</td>' +
         '<td style="white-space:nowrap;">' + fmtDate(r.nt.est) + (late ? '<span class="tag-late">' + ic('alert', 11) + 'lewat</span>' : '') + '</td>' +
         '<td style="white-space:nowrap;">' + slotLabel(r.since) + (days ? '<div class="muted" style="font-size:11.5px;">' + days + ' hari</div>' : '') + '</td><td style="white-space:nowrap;">' + slotLabel(r.lt.slot) + '</td></tr>';
     }).join('') : '<tr><td colspan="8"><div class="empty"><span class="st-good">' + ic('check', 28) + '</span>Tidak ada alat breakdown pada kondisi terkini.</div></td></tr>';
@@ -1114,7 +1126,10 @@
 
   /* ==================== EXPORT EXCEL — FORMAT HO ==================== */
   function loadScript(u) { return new Promise(function (res, rej) { if (window.ExcelJS) return res(); var s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
-  function fmtKet(n, nt, locLabel) { return (locLabel ? '[' + locLabel + '] ' : '') + n + ' unit: ' + (nt.ket || '-') + ' (est. siap ' + fmtDate(nt.est) + ')'; }
+  function fmtKet(n, list, locLabel) {
+    var parts = list.map(function (nt, i) { return (n > 1 ? '(' + (i + 1) + ') ' : '') + (nt.ket || '-') + ' (est. siap ' + fmtDate(nt.est) + ')'; });
+    return (locLabel ? '[' + locLabel + '] ' : '') + n + ' unit: ' + parts.join('; ');
+  }
 
   async function exportExcelFormatHO(locs) {
     toast('Menyiapkan file Excel format resmi HO...');
@@ -1149,7 +1164,7 @@
       HO_ITEMS.forEach(function (it) {
         totalBaseByItem[it.id] += int(D.baselines[loc.id][it.id]);
         var n = brokenOf(first, loc.id, it.id); initialBrokenByItem[it.id] += n;
-        if (n) initialKet[it.id].push(fmtKet(n, first.notes[it.id] || {}, multi ? loc.name : ''));
+        if (n) initialKet[it.id].push(fmtKet(n, unitsOf(first, it.id, n), multi ? loc.name : ''));
       });
     });
 
@@ -1346,7 +1361,7 @@
         rowIdx2++;
       }
       var r = ws2.getRow(rowIdx2);
-      var notes = curBd.filter(function (b) { return b.item.id === it.id; }).map(function (b) { return fmtKet(b.n, b.nt, multi ? b.loc.name : '') + ' — rusak sejak ' + slotLabel(b.since); });
+      var notes = curBd.filter(function (b) { return b.item.id === it.id && b.i === 0; }).map(function (b) { return fmtKet(b.n, unitsOf(b.lt.rep, it.id, b.n), multi ? b.loc.name : '') + ' — rusak sejak ' + slotLabel(b.since); });
       r.height = notes.length > 1 ? Math.max(24, 14 * notes.length) : 24;
       r.getCell(1).value = it.id; r.getCell(2).value = it.name;
       r.getCell(3).value = { formula: "'Checklist Kesiapan (Awal)'!D" + itemRowMapWs1[it.id] };
@@ -1438,15 +1453,16 @@
       case 'step':
         var id = el.getAttribute('data-id'), dlt = parseInt(el.getAttribute('data-d'), 10), cur = int(ui.draft.broken[id]);
         var max = int(ui.draft.total[id]), nv = Math.max(0, Math.min(max, cur + dlt)); if (nv === cur) return;
-        if (dlt < 0 && cur === 1 && ui.draft.notes[id] && ui.draft.notes[id].ket && !confirm('Semua unit alat ini sudah SIAP kembali? Keterangan kerusakan akan dihapus.')) return;
+        var lastU = (ui.draft.notes[id] || [])[cur - 1];
+        if (dlt < 0 && lastU && lastU.ket && !confirm((cur === 1 ? 'Unit ini sudah SIAP kembali?' : 'Unit ' + cur + ' sudah SIAP kembali?') + ' Keterangannya akan dihapus.')) return;
         ui.draft.broken[id] = nv; fitNote(id); setDirty();
         var y = window.scrollY; renderEquip(); window.scrollTo(0, y);
-        if (dlt > 0 && cur === 0) { ui.open[id] = true; renderEquip(); window.scrollTo(0, y); var f = document.querySelector('#eq-' + id + ' .n-fld'); if (f) f.focus({ preventScroll: true }); }
+        if (dlt > 0) { ui.open[id + '_' + cur] = true; renderEquip(); window.scrollTo(0, y); var f = document.querySelector('#eq-' + id + ' .n-fld[data-i="' + cur + '"]'); if (f) f.focus({ preventScroll: true }); }
         break;
       case 'tog-ket':
-        var tid = el.getAttribute('data-id'); ui.open[tid] = !ui.open[tid];
+        var tid = el.getAttribute('data-id'), ti = el.getAttribute('data-i'), tk = tid + '_' + ti; ui.open[tk] = !ui.open[tk];
         var ys = window.scrollY; renderEquip(); window.scrollTo(0, ys);
-        if (ui.open[tid]) { var fi = document.querySelector('#eq-' + tid + ' .n-fld'); if (fi) fi.focus({ preventScroll: true }); }
+        if (ui.open[tk]) { var fi = document.querySelector('#eq-' + tid + ' .n-fld[data-i="' + ti + '"]'); if (fi) fi.focus({ preventScroll: true }); }
         break;
       case 'goto-slot':
         if (!confirmLeave()) return;
@@ -1536,7 +1552,7 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.classList.contains('n-fld')) { var nt = ui.draft.notes[t.getAttribute('data-id')]; if (nt) { nt[t.getAttribute('data-f')] = t.value; if (t.value.trim()) t.classList.remove('invalid'); setDirty(); updKetLine(t.getAttribute('data-id')); } }
+    if (t.classList.contains('n-fld')) { var nid = t.getAttribute('data-id'), nix = int(t.getAttribute('data-i')), nt = (ui.draft.notes[nid] || [])[nix]; if (nt) { nt[t.getAttribute('data-f')] = t.value; if (t.value.trim()) t.classList.remove('invalid'); setDirty(); updKetLine(nid, nix); } }
     else if (t.classList.contains('tot-inp')) {
       var id = t.getAttribute('data-id'); ui.draft.total[id] = Math.min(999, int(t.value)); fitNote(id); setDirty(); renderSummary();
     }
